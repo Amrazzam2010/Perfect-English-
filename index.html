@@ -117,6 +117,8 @@ label.lab{font-weight:800;color:var(--navy);display:block;margin:12px 0 6px}
 .face .big{font-size:2.4rem;font-weight:900}
 .wordrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:10px 2px}
 .speakbtn{background:#e6f7f9;border:2px solid var(--teal);color:var(--teal-d);border-radius:999px;padding:6px 14px;font-weight:900}
+.speakbtn.speaking,.btn.speaking{background:var(--gold)!important;color:#0B2455!important;animation:pulse 1s infinite}
+.ttsBars{display:inline-flex;gap:3px;align-items:flex-end;height:18px}.ttsBars i{width:4px;background:#F5B800;border-radius:2px;animation:ttsEq .7s infinite alternate}.ttsBars i:nth-child(1){height:8px}.ttsBars i:nth-child(2){height:16px;animation-delay:.2s}.ttsBars i:nth-child(3){height:11px;animation-delay:.4s}@keyframes ttsEq{from{transform:scaleY(.4)}to{transform:scaleY(1)}}
 .micbtn{background:var(--red);color:#fff;border:none;border-radius:999px;padding:10px 20px;font-weight:900}
 .micbtn.listening{background:var(--orange);animation:pulse 1s infinite}
 @keyframes pulse{50%{transform:scale(1.05)}}
@@ -239,21 +241,110 @@ function markDone(id,xp){if(!S.done[id]){S.done[id]=todayStr();addXP(xp||10);}el
 function refreshHead(){document.getElementById("hLevel").textContent=S.level||"—";document.getElementById("hXp").textContent=S.xp;document.getElementById("hStreak").textContent=S.streak;}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function L(ar,en){return S.lang==="ar"?ar:en;}
-/* ============ Speech ============ */
-var voices=[];
-function loadVoices(){try{voices=window.speechSynthesis?speechSynthesis.getVoices():[];}catch(e){voices=[];}}
-if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
-function speak(text,rate){
-  if(!window.speechSynthesis){alertBox(L("المتصفح لا يدعم النطق الصوتي.","This browser does not support text-to-speech."));return;}
-  speechSynthesis.cancel();
-  var u=new SpeechSynthesisUtterance(text);u.lang=S.accent;u.rate=rate||0.95;
-  var v=null,i;
-  for(i=0;i<voices.length;i++){if(voices[i].lang&&voices[i].lang.replace("_","-").indexOf(S.accent)===0){v=voices[i];break;}}
-  if(!v){for(i=0;i<voices.length;i++){if(voices[i].lang&&voices[i].lang.indexOf("en")===0){v=voices[i];break;}}}
-  if(v)u.voice=v;
-  speechSynthesis.speak(u);
+/* ============ Speech (robust TTS) ============ */
+var voices=[],ttsToken=0,ttsBtn=null,ttsUnlocked=false,ttsKeepAlive=null;
+function loadVoices(){try{voices=window.speechSynthesis?speechSynthesis.getVoices():[];}catch(e){voices=[];}return voices;}
+if(window.speechSynthesis){loadVoices();try{speechSynthesis.addEventListener("voiceschanged",loadVoices);}catch(e){speechSynthesis.onvoiceschanged=loadVoices;}}
+function pickVoice(lang){
+  loadVoices();var i,v=null,want=lang.toLowerCase();
+  for(i=0;i<voices.length;i++){if(voices[i].lang&&voices[i].lang.replace("_","-").toLowerCase()===want){v=voices[i];break;}}
+  if(!v)for(i=0;i<voices.length;i++){if(voices[i].lang&&voices[i].lang.replace("_","-").toLowerCase().indexOf(want.split("-")[0])===0){v=voices[i];break;}}
+  if(!v)for(i=0;i<voices.length;i++){if(voices[i]["default"]){v=voices[i];break;}}
+  return v;
 }
-function stopSpeak(){if(window.speechSynthesis)speechSynthesis.cancel();}
+function ensureVoices(cb){
+  if(loadVoices().length){cb();return;}
+  var tries=0;var iv=setInterval(function(){tries++;if(loadVoices().length||tries>=4){clearInterval(iv);cb();}},100);
+}
+function ttsChunks(text){
+  var parts=String(text).replace(/\s+/g," ").match(/[^.!?؟،,;:]+[.!?؟،,;:]*/g)||[String(text)],out=[],cur="";
+  parts.forEach(function(s){s=s.trim();if(!s)return;
+    while(s.length>180){var cut=s.lastIndexOf(" ",180);if(cut<60)cut=180;out.push(s.slice(0,cut).trim());s=s.slice(cut).trim();}
+    if((cur+" "+s).length>180){if(cur)out.push(cur);cur=s;}else cur=cur?cur+" "+s:s;});
+  if(cur)out.push(cur);return out.length?out:[String(text)];
+}
+function ttsBar(show,text){
+  var bar=document.getElementById("ttsBar");
+  if(!bar){bar=document.createElement("div");bar.id="ttsBar";
+    bar.style.cssText="position:fixed;inset-inline:12px;bottom:14px;z-index:120;max-width:560px;margin:auto;background:#0B2455;color:#fff;border:2px solid #17A9B8;border-radius:16px;padding:10px 14px;display:none;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-weight:800";
+    bar.innerHTML='<span class="ttsBars"><i></i><i></i><i></i></span><span id="ttsBarText" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><button class="btn gold" style="padding:6px 14px" onclick="stopSpeak()">⏹️ '+L("إيقاف","Stop")+'</button>';
+    document.body.appendChild(bar);}
+  bar.style.display=show?"flex":"none";
+  if(show&&text)document.getElementById("ttsBarText").textContent="🔊 "+text;
+  if(ttsBtn){ttsBtn.classList.toggle("speaking",!!show);if(!show)ttsBtn=null;}
+}
+function ttsFail(text){
+  ttsBar(false);
+  var msg=L("🔇 الصوت لم يعمل هنا. تأكد من الاتصال بالإنترنت وصوت الجهاز، وافتح التطبيق في Chrome أو Safari بدل معاينة واتساب، ثم اضغط زر الاستماع تاني.","🔇 Audio did not play here. Check your internet and device volume, open the app in Chrome or Safari instead of the WhatsApp preview, then tap Listen again.");
+  if(text)msg+="\n📝 "+L("النص: ","Transcript: ")+text;
+  alertBox(msg);
+}
+document.addEventListener("click",function(e){var b=e.target&&e.target.closest?e.target.closest("button"):null;if(b&&(b.className.indexOf("speakbtn")>=0||b.id==="rlPlay"))ttsBtn=b;},true);
+function ttsUnlock(){
+  if(ttsUnlocked||!window.speechSynthesis)return;ttsUnlocked=true;
+  try{var u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u);}catch(e){}
+}
+document.addEventListener("touchend",ttsUnlock,{once:true});
+document.addEventListener("click",ttsUnlock,{once:true});
+/* Online TTS fallback (Android Chrome often has no English voice installed) */
+var ttsAudio=null;
+function onlineSpeak(text,rate,lang,token,onDone){
+  var chunks=ttsChunks(text),idx=0;
+  var tl=/^ar/.test(lang)?"ar":(lang==="en-GB"?"en-GB":"en");
+  ttsBar(true,String(text).slice(0,60));
+  function next(){
+    if(token!==ttsToken)return;
+    if(idx>=chunks.length){ttsBar(false);if(onDone)onDone();return;}
+    var chunk=chunks[idx++];
+    if(!ttsAudio){ttsAudio=document.createElement("audio");ttsAudio.preload="auto";}
+    ttsAudio.src="https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl="+tl+"&q="+encodeURIComponent(chunk);
+    try{ttsAudio.playbackRate=Math.max(0.5,Math.min(1.5,(rate||0.95)/0.95));}catch(e){}
+    ttsAudio.onended=function(){next();};
+    ttsAudio.onerror=function(){if(token===ttsToken)ttsFail(text);};
+    var pr=ttsAudio.play();
+    if(pr&&pr.catch)pr.catch(function(){if(token===ttsToken)ttsFail(text);});
+  }
+  next();
+}
+function speak(text,rate,onDone){
+  if(!text)return;
+  ttsUnlocked=true;
+  var lang=/[\u0600-\u06FF]/.test(text)?"ar-SA":(S.accent||"en-US");
+  var token=++ttsToken;
+  if(ttsAudio){try{ttsAudio.pause();}catch(e){}}
+  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){onlineSpeak(text,rate,lang,token,onDone);return;}
+  try{speechSynthesis.cancel();}catch(e){}
+  ttsBar(true,String(text).slice(0,60));
+  ensureVoices(function(){
+    if(token!==ttsToken)return;
+    var voice=pickVoice(lang);
+    var voiceOk=voice&&voice.lang&&voice.lang.replace("_","-").toLowerCase().indexOf(lang.split("-")[0])===0;
+    if(!voiceOk){onlineSpeak(text,rate,lang,token,onDone);return;}
+    var chunks=ttsChunks(text),idx=0,started=false,fellBack=false;
+    function fallback(){
+      if(fellBack||token!==ttsToken)return;fellBack=true;
+      clearInterval(ttsKeepAlive);
+      try{speechSynthesis.cancel();}catch(e){}
+      onlineSpeak(text,rate,lang,token,onDone);
+    }
+    function next(){
+      if(token!==ttsToken||fellBack)return;
+      if(idx>=chunks.length){clearInterval(ttsKeepAlive);ttsBar(false);if(onDone)onDone();return;}
+      var u=new SpeechSynthesisUtterance(chunks[idx++]);
+      u.lang=lang;u.rate=rate||0.95;u.pitch=1;u.voice=voice;
+      u.onstart=function(){started=true;};
+      u.onend=function(){next();};
+      u.onerror=function(e){var err=e&&e.error;if(err==="interrupted"||err==="canceled")return;fallback();};
+      try{speechSynthesis.resume();}catch(e){}
+      speechSynthesis.speak(u);
+    }
+    clearInterval(ttsKeepAlive);
+    ttsKeepAlive=setInterval(function(){if(token===ttsToken&&started){try{speechSynthesis.resume();}catch(e){}}},5000);
+    setTimeout(function(){if(token===ttsToken&&!fellBack)next();},80);
+    setTimeout(function(){if(token===ttsToken&&!started)fallback();},1500);
+  });
+}
+function stopSpeak(){ttsToken++;clearInterval(ttsKeepAlive);if(window.speechSynthesis)try{speechSynthesis.cancel();}catch(e){}if(ttsAudio){try{ttsAudio.pause();}catch(e){}}ttsBar(false);if(typeof RL!=="undefined"&&RL.playing)rlStop(false);}
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
 function listen(btn,onResult,statusEl){
   if(!SR){var m=L("🎙️ الميكروفون غير متاح في هذا المتصفح. جرّب Chrome على الكمبيوتر أو أندرويد، أو اكتب إجابتك بدلًا من الكلام.","🎙️ Microphone speech recognition is not available in this browser. Try Chrome on desktop/Android, or type your answer instead.");
@@ -272,7 +363,7 @@ function mcqHTML(q){
   qSeq++;var id="q"+qSeq;var letters=["A","B","C","D","E"];
   var h='<div class="q" id="'+id+'" data-answer="'+q.a+'">';
   h+='<div class="qhead"><div class="qtext en" dir="ltr">'+esc(q.q)+'</div><button class="checkbtn" onclick="checkMCQ(\''+id+'\')">✓ Check</button></div>';
-  if(q.audio)h+='<div class="btnrow"><button class="speakbtn" onclick="speak('+JSON.stringify(q.audio)+')">🔊 Listen</button></div>';
+  if(q.audio)h+='<div class="btnrow"><button class="speakbtn" onclick="speak('+JSON.stringify(q.audio)+')">🔊 Listen</button></div><div class="transcript en" dir="ltr" style="display:none;margin-top:8px;font-weight:600;text-align:left">📝 Transcript: '+esc(q.audio)+'</div>';
   h+='<div class="opts" dir="ltr">';
   q.o.forEach(function(opt,i){h+='<button class="opt en" data-i="'+i+'" onclick="selOpt(this)"><span class="badge">'+letters[i]+'</span><span>'+esc(opt)+'</span></button>';});
   h+='</div><div class="feedback"></div>';
@@ -288,7 +379,7 @@ function checkMCQ(id){
   if(!sel){fb.className="feedback show bad";fb.textContent="Choose an answer first, then press Check.";return false;}
   var ans=parseInt(q.getAttribute("data-answer"),10);var picked=parseInt(sel.getAttribute("data-i"),10);
   q.querySelectorAll(".opt").forEach(function(o,i){o.classList.remove("right","wrong");if(i===ans)o.classList.add("right");else if(i===picked)o.classList.add("wrong");});
-  var why=q.querySelector(".why");if(why)why.style.display="block";
+  var why=q.querySelector(".why");if(why)why.style.display="block";var tr=q.querySelector(".transcript");if(tr)tr.style.display="block";
   if(picked===ans){fb.className="feedback show ok";fb.textContent="✅ Correct! Well done.";if(!q.dataset.scored){q.dataset.scored="1";addXP(2);}return true;}
   fb.className="feedback show bad";fb.textContent="❌ Not correct. The right answer is highlighted in green.";return false;
 }
@@ -419,7 +510,7 @@ RENDER.placement=function(){
   h+=PLACEMENT.map(function(q,i){
     qSeq++;var id="pl"+i;var letters=["A","B","C","D"];
     var s='<div class="q" id="'+id+'" data-answer="'+q.a+'"><div class="qhead"><div class="qtext"><span class="tag">'+(i+1)+"/24 · "+q.skill+'</span><div class="en" dir="ltr" style="margin-top:6px">'+esc(q.q)+'</div></div><button class="checkbtn" onclick="checkPlacement('+i+')">✓ Check</button></div>';
-    if(q.audio)s+='<div class="btnrow"><button class="speakbtn" onclick="speak('+JSON.stringify(q.audio)+',0.9)">🔊 Play audio</button></div>';
+    if(q.audio)s+='<div class="btnrow"><button class="speakbtn" onclick="speak('+JSON.stringify(q.audio)+',0.9)">🔊 Play audio</button></div><div class="transcript en" dir="ltr" style="display:none;margin-top:8px;font-weight:600;text-align:left">📝 Transcript: '+esc(q.audio)+'</div>';
     s+='<div class="opts" dir="ltr">'+q.o.map(function(opt,j){return '<button class="opt en" data-i="'+j+'" onclick="selOpt(this)"><span class="badge">'+letters[j]+'</span><span>'+esc(opt)+'</span></button>';}).join("")+'</div><div class="feedback"></div>';
     if(q.why)s+='<div class="why en" dir="ltr" style="display:none;margin-top:8px;font-weight:600;text-align:left">'+esc(q.why)+'</div>';
     return s+'</div>';
@@ -433,7 +524,7 @@ function checkPlacement(i){
   if(!sel){fb.className="feedback show bad";fb.textContent="Choose an answer first.";return;}
   var picked=parseInt(sel.getAttribute("data-i"),10);placementAnswers[i]=picked;
   q.querySelectorAll(".opt").forEach(function(o,j){o.classList.remove("right","wrong");if(j===PLACEMENT[i].a)o.classList.add("right");else if(j===picked)o.classList.add("wrong");});
-  var why=q.querySelector(".why");if(why)why.style.display="block";
+  var why=q.querySelector(".why");if(why)why.style.display="block";var tr=q.querySelector(".transcript");if(tr)tr.style.display="block";
   fb.className="feedback show "+(picked===PLACEMENT[i].a?"ok":"bad");
   fb.textContent=picked===PLACEMENT[i].a?"✅ Correct!":"❌ The correct answer is in green.";
   updatePlCount();
@@ -856,7 +947,7 @@ var GRAMMAR=[
  {lv:"A2",title:"Comparatives & Superlatives — المقارنة والتفضيل",explain:"صفة قصيرة + er / the + est، وصفة طويلة: more / the most. استثناءات: good→better→best, bad→worse→worst.",examples:["Riyadh is bigger than my town.","This is the most interesting book.","Today is hotter than yesterday."],
   qs:[{q:"My bag is ___ than yours.",o:["heavy","heavier","heaviest","more heavy"],a:1},{q:"She is the ___ student in class.",o:["good","better","best","gooder"],a:2},{q:"English is ___ than I thought.",o:["easy","easier","easiest","more easy"],a:1}]},
  {lv:"B1",title:"Present Perfect — المضارع التام",explain:"have/has + past participle لحدث له أثر الآن أو خبرة حياتية. since + بداية، for + مدة. قارن: I lost my keys (ماضٍ) / I have lost my keys (ولسه مش لاقيها).",examples:["I have lived here since 2020.","She has just finished.","Have you ever tried sushi?","We haven't seen him for weeks."],
-  qs:[{q:"I have known him ___ five years.",o:["since","for","from","at"],a:1},{q:"She ___ her homework already.",o:["finish","finished","has finished","finishing"],a:2},{q:"Have you ___ been to London?",o:["ever","never yesterday","ago","last"],a:0}]},
+  qs:[{q:"I have known him ___ five years.",o:["since","for","from","at"],a:1},{q:"She ___ her homework already.",o:["finish","finished","has finished","finishing"],a:2},{q:"Have you ___ been to London?",o:["ever","yet","ago","last"],a:0}]},
  {lv:"B1",title:"Conditionals 0 & 1 — الشرط",explain:"Zero للحقائق: If + present, present. First للمستقبل المحتمل: If + present, will + verb. لا تضع will بعد if مباشرة.",examples:["If you heat ice, it melts.","If it rains, we will stay home.","If you study, you will pass."],
   qs:[{q:"If you ___ hard, you will succeed.",o:["will work","work","worked yesterday","works"],a:1},{q:"If water reaches 100°C, it ___.",o:["boils","will boiled","boil yesterday","boiling"],a:0},{q:"We will call you if we ___ time.",o:["will have","have","had yesterday","has"],a:1}]},
  {lv:"B2",title:"Passive Voice — المبني للمجهول",explain:"be + past participle عندما نهتم بالحدث لا بالفاعل: The bridge was built in 1990. الزمن يظهر في فعل be.",examples:["English is spoken here.","The report was written yesterday.","The room will be cleaned tomorrow.","The car has been repaired."],
@@ -898,7 +989,7 @@ var STEP={
   qs:[{q:"Why do teenagers wake up later?",o:["They are lazy","Their body clocks differ","They watch TV","School is boring"],a:1},
       {q:"What happened in schools starting at 9 a.m.?",o:["Grades fell","Attendance improved","Buses stopped","Parents complained only"],a:1},
       {q:"What do critics worry about?",o:["Health","Bus schedules and parents' work","Grades","Teachers"],a:1}]},
- structure:[{q:"The students ___ their homework before dinner.",o:["finish","finishes","finished yesterday evening","finishing now yesterday"],a:2},
+ structure:[{q:"The students ___ their homework before dinner.",o:["finish","finishes","have finished","finishing"],a:2},
   {q:"Neither the teacher nor the students ___ in the lab.",o:["was","were","is","be"],a:1,why:"With neither…nor, the verb agrees with the nearer subject: students → were."},
   {q:"By next year, she ___ her degree.",o:["completes","will have completed","complete","completing"],a:1},
   {q:"The book ___ I bought yesterday is interesting.",o:["who","which","whom person","where"],a:1},
@@ -1414,16 +1505,16 @@ var OTHER_BANK={};
  });
  var quant=[["How ___ water do you drink?","much","many"],["How ___ students are in class?","many","much"],["There isn't ___ milk left.","any","some"],["I have ___ friends in this city. (a small number)","a few","a little"],["She has ___ time today. (a small amount)","a little","a few"],["Are there ___ apples?","any","some"],["We need ___ information.","some","many"],["He doesn't have ___ money.","much","many"],["There are ___ books on the shelf. (a large number)","many","much"],["Would you like ___ tea?","some","any"]];
  quant.forEach(function(q){STEP_BANK.structure.push({q:q[0],o:[q[1],q[2],"a","an"],a:0});});
- var cond=[["If it rains, we ___ at home.","will stay","stay yesterday"],["If you study hard, you ___ pass.","will","would yesterday"],["If I ___ rich, I would travel.","were","am"],["If she had left earlier, she ___ the train.","would have caught","catches"],["If water reaches 100 degrees, it ___.","boils","boiled yesterday"],["If he ___ politely, people would help him.","asked","asks yesterday"],["If we had known, we ___ helped.","would have","will"],["If you heat ice, it ___.","melts","melted yesterday"],["If I see him, I ___ him the message.","will give","gave yesterday"],["If they ___ earlier, they would have won.","had started","start yesterday"]];
- cond.forEach(function(c){STEP_BANK.structure.push({q:c[0],o:[c[1],c[2],"is","be"],a:0});});
+ var cond=[["If it rains, we ___ at home.","will stay","stays"],["If you study hard, you ___ pass.","will","would"],["If I ___ rich, I would travel.","were","am"],["If she had left earlier, she ___ the train.","would have caught","catches"],["If water reaches 100 degrees, it ___.","boils","boiled"],["If he ___ politely, people would help him.","asked","asks"],["If we had known, we ___ helped.","would have","will"],["If you heat ice, it ___.","melts","melted"],["If I see him, I ___ him the message.","will give","gave"],["If they ___ earlier, they would have won.","had started","starts"]];
+ cond.forEach(function(c){STEP_BANK.structure.push({q:c[0],o:[c[1],c[2],"would","had"],a:0});});
  var passive=[["The bridge ___ in 1990.","was built","built"],["English ___ in many countries.","is spoken","speaks"],["The letter ___ yesterday.","was sent","sent"],["These cars ___ in Japan.","are made","make"],["The room ___ every day.","is cleaned","cleans"],["The report ___ tomorrow.","will be finished","will finish"],["The museum ___ in 1985.","was opened","opened"],["Homework ___ by students daily.","is done","does"],["The house ___ last year.","was painted","painted"],["Dinner ___ at seven.","is served","serves"]];
- passive.forEach(function(p){STEP_BANK.structure.push({q:p[0],o:[p[1],p[2],"is being yesterday","be"],a:0,why:"Passive voice: be + past participle."});});
- var rel=[["The man ___ called is my uncle.","who","which"],["The book ___ I bought is new.","which","who"],["This is the school ___ I studied.","where","which person"],["The girl ___ bag is red is Sara.","whose","who thing"],["The city ___ we visited is beautiful.","which","where person"],["The teacher ___ helped us is kind.","who","which"],["The day ___ we met was Friday.","when","where thing"],["The reason ___ he left is unknown.","why","who"],["The student ___ won is my friend.","who","which"],["The house ___ they live is old.","where","who"]];
- rel.forEach(function(r){STEP_BANK.structure.push({q:r[0],o:[r[1],r[2],"whom thing","that person"],a:0});});
- var ger=[["I enjoy ___ stories.","reading","to read yesterday"],["She decided ___ early.","to leave","leaving yesterday"],["He finished ___ his homework.","doing","to do yesterday"],["We hope ___ you soon.","to see","seeing yesterday"],["They avoided ___ late.","being","to be yesterday"],["I want ___ English well.","to speak","speaking yesterday"],["She keeps ___ questions.","asking","to ask yesterday"],["He promised ___ me.","to help","helping yesterday"],["We practised ___ aloud.","speaking","to speak yesterday"],["She agreed ___ us.","to join","joining yesterday"]];
- ger.forEach(function(g){STEP_BANK.structure.push({q:g[0],o:[g[1],g[2],"did","does"],a:0});});
+ passive.forEach(function(p){STEP_BANK.structure.push({q:p[0],o:[p[1],p[2],"is being","has been"],a:0,why:"Passive voice: be + past participle."});});
+ var rel=[["The man ___ called is my uncle.","who","which"],["The book ___ I bought is new.","which","who"],["This is the school ___ I studied.","where","when"],["The girl ___ bag is red is Sara.","whose","which"],["The city ___ we visited is beautiful.","which","when"],["The teacher ___ helped us is kind.","who","which"],["The day ___ we met was Friday.","when","which"],["The reason ___ he left is unknown.","why","who"],["The student ___ won is my friend.","who","which"],["The house ___ they live is old.","where","who"]];
+ rel.forEach(function(r){var pool=["who","which","where","whose","when","why","whom","that"].filter(function(x){return x!==r[1]&&x!==r[2];});STEP_BANK.structure.push({q:r[0],o:[r[1],r[2],pool[0],pool[1]],a:0});});
+ var ger=[["I enjoy ___ stories.","reading","read"],["She decided ___ early.","to leave","leave"],["He finished ___ his homework.","doing","do"],["We hope ___ you soon.","to see","see"],["They avoided ___ late.","being","be"],["I want ___ English well.","to speak","speak"],["She keeps ___ questions.","asking","ask"],["He promised ___ me.","to help","help"],["We practised ___ aloud.","speaking","speak"],["She agreed ___ us.","to join","join"]];
+ ger.forEach(function(g){STEP_BANK.structure.push({q:g[0],o:[g[1],g[2],"to","for"],a:0});});
  var since=[["I have lived here ___ 2019.","since","for"],["She has studied ___ three years.","for","since"],["We have known him ___ childhood.","since","for"],["He has worked here ___ six months.","for","since"],["They have been married ___ 2015.","since","for"],["I haven't seen her ___ weeks.","for","since"],["She has taught ___ ten years.","for","since"],["We have lived in Riyadh ___ 2020.","since","for"],["He has played football ___ he was ten.","since","for"],["I have waited ___ an hour.","for","since"]];
- since.forEach(function(s){STEP_BANK.structure.push({q:s[0],o:[s[1],s[2],"from yesterday","at"],a:0,why:"Since + starting point; for + length of time."});});
+ since.forEach(function(s){STEP_BANK.structure.push({q:s[0],o:[s[1],s[2],"from","until"],a:0,why:"Since + starting point; for + length of time."});});
  /* listening announcements */
  var events=[["library workshop","room four"],["science lecture","hall B"],["football training","the school field"],["art class","studio two"],["exam briefing","room ten"],["music concert","the main hall"],["book fair","the ground floor"],["coding club","computer lab three"],["swimming lesson","pool two"],["parent meeting","the assembly hall"]];
  var times=["nine fifteen","ten thirty","eleven forty-five","two fifteen","three thirty","four forty-five","eight fifteen","one thirty","five fifteen","six forty-five"];
@@ -1475,7 +1566,8 @@ var PLACEMENT_BANK=[];
    var list=byLv[lv];
    for(var i=0;i<14&&i*7<list.length;i++){
      var w=list[(i*7+3)%list.length];
-     var others=[list[(i*7+11)%list.length],list[(i*7+23)%list.length],list[(i*7+37)%list.length]];
+     var sameTheme=list.filter(function(x){return x.theme===w.theme&&x.word!==w.word;});
+     var others=sameTheme.length>=3?[sameTheme[(i*3)%sameTheme.length],sameTheme[(i*3+5)%sameTheme.length],sameTheme[(i*3+11)%sameTheme.length]]:[list[(i*7+11)%list.length],list[(i*7+23)%list.length],list[(i*7+37)%list.length]];
      var vq=vocabQuestion(w,others,false);
      PLACEMENT_BANK.push({skill:"Vocabulary",lv:parseInt(lv,10),q:vq.q,o:vq.o,a:vq.a,why:vq.why});
    }
@@ -1601,7 +1693,7 @@ RENDER.placement=function(){
  h+=PLACEMENT_SET.map(function(q,i){
    var letters=["A","B","C","D"];
    var s='<div class="q" id="pl'+i+'" data-answer="'+q.a+'"><div class="qhead"><div class="qtext"><span class="tag">'+(i+1)+"/30 · "+q.skill+'</span><div class="en" dir="ltr" style="margin-top:6px">'+esc(q.q)+'</div></div><button class="checkbtn" onclick="checkPlacement('+i+')">✓ Check</button></div>';
-   if(q.audio)s+='<div class="btnrow"><button class="speakbtn" onclick="speak('+JSON.stringify(q.audio)+',0.9)">🔊 Play audio</button></div>';
+   if(q.audio)s+='<div class="btnrow"><button class="speakbtn" onclick="speak('+JSON.stringify(q.audio)+',0.9)">🔊 Play audio</button></div><div class="transcript en" dir="ltr" style="display:none;margin-top:8px;font-weight:600;text-align:left">📝 Transcript: '+esc(q.audio)+'</div>';
    s+='<div class="opts" dir="ltr">'+q.o.map(function(opt,j){return '<button class="opt en" data-i="'+j+'" onclick="selOpt(this)"><span class="badge">'+letters[j]+'</span><span>'+esc(opt)+'</span></button>';}).join("")+'</div><div class="feedback"></div>';
    if(q.why)s+='<div class="why en" dir="ltr" style="display:none;margin-top:8px;font-weight:600;text-align:left">'+esc(q.why)+'</div>';
    return s+'</div>';
@@ -1616,7 +1708,7 @@ checkPlacement=function(i){
  if(!sel){fb.className="feedback show bad";fb.textContent="Choose an answer first.";return;}
  var picked=parseInt(sel.getAttribute("data-i"),10);placementAnswers[i]=picked;
  q.querySelectorAll(".opt").forEach(function(o,j){o.classList.remove("right","wrong");if(j===PLACEMENT_SET[i].a)o.classList.add("right");else if(j===picked)o.classList.add("wrong");});
- var why=q.querySelector(".why");if(why)why.style.display="block";
+ var why=q.querySelector(".why");if(why)why.style.display="block";var tr=q.querySelector(".transcript");if(tr)tr.style.display="block";
  fb.className="feedback show "+(picked===PLACEMENT_SET[i].a?"ok":"bad");
  fb.textContent=picked===PLACEMENT_SET[i].a?"✅ Correct!":"❌ The correct answer is in green.";
  updatePlCount();
@@ -2121,32 +2213,29 @@ function rlHighlight(i){
  if(st)st.textContent=L("جملة ","Sentence ")+(i+1)+" / "+RL.sents.length;
 }
 function rlSpeakCurrent(){
- if(!window.speechSynthesis){alertBox(L("المتصفح لا يدعم النطق الصوتي.","This browser does not support text-to-speech."));return;}
  if(RL.idx>=RL.sents.length){rlStop(true);return;}
  rlHighlight(RL.idx);
- var u=new SpeechSynthesisUtterance(RL.sents[RL.idx]);
- u.lang=S.accent;u.rate=RL.speed;
- var v=null;
- for(var i=0;i<voices.length;i++){if(voices[i].lang&&voices[i].lang.replace("_","-").indexOf(S.accent)===0){v=voices[i];break;}}
- if(!v){for(var j=0;j<voices.length;j++){if(voices[j].lang&&voices[j].lang.indexOf("en")===0){v=voices[j];break;}}}
- if(v)u.voice=v;
- u.onend=function(){if(RL.playing&&!RL.paused){RL.idx++;rlSpeakCurrent();}};
- u.onerror=function(){if(RL.playing&&!RL.paused){RL.idx++;rlSpeakCurrent();}};
- speechSynthesis.speak(u);
+ var idx=RL.idx;
+ speak(RL.sents[idx],RL.speed,function(){
+   if(RL.playing&&!RL.paused&&RL.idx===idx){RL.idx++;rlSpeakCurrent();}
+ });
 }
 function rlPlay(){
  if(!document.getElementById("sent-0"))rlBuild();
- if(RL.paused&&window.speechSynthesis){RL.paused=false;RL.playing=true;speechSynthesis.resume();rlButtons();return;}
+ if(RL.paused){RL.paused=false;RL.playing=true;if(window.speechSynthesis)try{speechSynthesis.resume();}catch(e){}if(typeof ttsAudio!=="undefined"&&ttsAudio&&ttsAudio.src)ttsAudio.play();rlButtons();return;}
  if(RL.playing)return;
  if(RL.idx>=RL.sents.length)RL.idx=0;
  RL.playing=true;RL.paused=false;rlButtons();rlSpeakCurrent();
 }
 function rlPause(){
- if(window.speechSynthesis&&RL.playing){speechSynthesis.pause();RL.paused=true;rlButtons();}
+ if(RL.playing){if(window.speechSynthesis)try{speechSynthesis.pause();}catch(e){}if(typeof ttsAudio!=="undefined"&&ttsAudio)try{ttsAudio.pause();}catch(e){}RL.paused=true;rlButtons();}
 }
 function rlStop(finished){
  RL.playing=false;RL.paused=false;
- if(window.speechSynthesis)speechSynthesis.cancel();
+ ttsToken++;clearInterval(ttsKeepAlive);
+ if(window.speechSynthesis)try{speechSynthesis.cancel();}catch(e){}
+ if(typeof ttsAudio!=="undefined"&&ttsAudio)try{ttsAudio.pause();}catch(e){}
+ ttsBar(false);
  if(finished){RL.idx=0;var st=document.getElementById("rlStatus");if(st)st.textContent="✅ "+L("انتهى الاستماع","Listening finished");markDone("listen-"+storyIdx,10);}
  else{RL.idx=0;rlHighlight(-1);var st2=document.getElementById("rlStatus");if(st2)st2.textContent="";}
  rlButtons();
@@ -2154,12 +2243,12 @@ function rlStop(finished){
 function rlSetSpeed(s,btn){
  RL.speed=s;
  document.querySelectorAll(".rlspeed").forEach(function(b){b.classList.toggle("on",parseFloat(b.getAttribute("data-speed"))===s);});
- if(RL.playing&&!RL.paused&&window.speechSynthesis){speechSynthesis.cancel();setTimeout(rlSpeakCurrent,60);}
+ if(RL.playing&&!RL.paused){ttsToken++;if(window.speechSynthesis)try{speechSynthesis.cancel();}catch(e){}if(typeof ttsAudio!=="undefined"&&ttsAudio)try{ttsAudio.pause();}catch(e){}setTimeout(rlSpeakCurrent,60);}
 }
 function rlSetAccent(a){
  setAccent(a);
  document.querySelectorAll(".rlacc").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-acc")===a);});
- if(RL.playing&&!RL.paused&&window.speechSynthesis){speechSynthesis.cancel();setTimeout(rlSpeakCurrent,60);}
+ if(RL.playing&&!RL.paused){ttsToken++;if(window.speechSynthesis)try{speechSynthesis.cancel();}catch(e){}if(typeof ttsAudio!=="undefined"&&ttsAudio)try{ttsAudio.pause();}catch(e){}setTimeout(rlSpeakCurrent,60);}
 }
 function rlToggleText(btn){
  RL.hidden=!RL.hidden;
@@ -2402,6 +2491,127 @@ RENDER.home=function(){
 })();
 
 /* ============ INIT ============ */
+/* ============ Visuals: inline SVG infographics & mind maps (no external images) ============ */
+(function(){
+var css=".viz{margin:12px 0}.viz svg{width:100%;height:auto;display:block}.vizcard{background:linear-gradient(135deg,#EEF2FB,#e6f7f9);border:2px solid var(--teal);border-radius:18px;padding:14px;margin:12px 0}.vizcard h3{margin:0 0 8px;color:var(--navy)}.flow{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}.flow .step{flex:1;min-width:110px;background:#fff;border:2px solid var(--teal);border-radius:14px;padding:10px;text-align:center;font-weight:800;color:var(--navy)}.flow .arr{align-self:center;font-size:1.3rem;color:var(--teal-d);font-weight:900}.cefr{display:flex;gap:6px}.cefr div{flex:1;text-align:center;border-radius:12px;padding:8px 2px;font-weight:900;color:#fff}.wbar{height:16px;background:#dbe7f5;border-radius:99px;overflow:hidden}.wbar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--gold))}";
+var st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
+function esc2(s){return esc(String(s));}
+function timeline(marks){ // marks [[x%,label,sub]]
+ var pts=marks.map(function(m){return '<circle cx="'+(m[0]*6)+'" cy="55" r="11" fill="#F5B800" stroke="#0B2455" stroke-width="3"/><text x="'+(m[0]*6)+'" y="30" text-anchor="middle" font-size="15" font-weight="bold" fill="#0B2455">'+m[1]+'</text><text x="'+(m[0]*6)+'" y="92" text-anchor="middle" font-size="12" fill="#0E8895">'+m[2]+'</text>';}).join("");
+ return '<svg viewBox="0 0 600 110" dir="ltr"><line x1="20" y1="55" x2="575" y2="55" stroke="#17A9B8" stroke-width="5" stroke-linecap="round"/><polygon points="575,45 598,55 575,65" fill="#17A9B8"/><text x="30" y="105" font-size="12" fill="#666">PAST</text><text x="285" y="105" font-size="12" font-weight="bold" fill="#0B2455">NOW</text><text x="530" y="105" font-size="12" fill="#666">FUTURE</text>'+pts+'</svg>';
+}
+function mindMap(center,branches){
+ var cols=["#17A9B8","#F5B800","#F28C28","#0E8895","#D02020","#0B2455"];
+ var pos=[[95,45],[95,125],[95,205],[505,45],[505,125],[505,205]];
+ var lines="",boxes="";
+ branches.slice(0,6).forEach(function(b,i){var p=pos[i];
+  lines+='<path d="M300 125 Q '+(p[0]+(p[0]<300?90:-90))+' 125 '+p[0]+' '+p[1]+'" fill="none" stroke="'+cols[i]+'" stroke-width="4"/>';
+  boxes+='<rect x="'+(p[0]-88)+'" y="'+(p[1]-30)+'" width="176" height="60" rx="16" fill="#fff" stroke="'+cols[i]+'" stroke-width="3"/><text x="'+p[0]+'" y="'+(p[1]-4)+'" text-anchor="middle" font-size="14" font-weight="bold" fill="#0B2455">'+esc2(b[0])+'</text><text x="'+p[0]+'" y="'+(p[1]+16)+'" text-anchor="middle" font-size="11.5" fill="#444">'+esc2(b[1].slice(0,30))+'</text>';});
+ return '<svg viewBox="0 0 600 250" dir="ltr">'+lines+boxes+'<ellipse cx="300" cy="125" rx="105" ry="46" fill="#0B2455"/><text x="300" y="120" text-anchor="middle" font-size="16" font-weight="bold" fill="#F5B800">'+esc2(center.slice(0,26))+'</text><text x="300" y="142" text-anchor="middle" font-size="12" fill="#fff">Mind Map</text></svg>';
+}
+function ruleViz(g){
+ var t=(g.title+" "+g.explain).toLowerCase();
+ if(/preposition/.test(t))return '<div class="vizcard" dir="ltr"><h3>Prepositions — picture guide</h3><svg viewBox="0 0 600 170">'
+  +'<rect x="60" y="40" width="90" height="90" rx="8" fill="#EEF2FB" stroke="#0B2455" stroke-width="3"/><circle cx="105" cy="85" r="16" fill="#F5B800"/><text x="105" y="155" text-anchor="middle" font-weight="bold" fill="#0B2455">IN (inside)</text>'
+  +'<rect x="255" y="100" width="110" height="14" fill="#0B2455"/><circle cx="310" cy="80" r="16" fill="#17A9B8"/><text x="310" y="155" text-anchor="middle" font-weight="bold" fill="#0B2455">ON (surface)</text>'
+  +'<rect x="450" y="55" width="110" height="14" fill="#0B2455"/><circle cx="505" cy="105" r="16" fill="#F28C28"/><text x="505" y="155" text-anchor="middle" font-weight="bold" fill="#0B2455">UNDER (below)</text></svg>'
+  +'<p class="sub">at = clock time · on = days &amp; dates · in = months, years, seasons</p></div>';
+ if(/conditional|wish/.test(t))return '<div class="vizcard" dir="ltr"><h3>Conditionals — flowchart</h3><div class="flow"><div class="step">IF + present<br><small>fact / possible</small></div><div class="arr">➜</div><div class="step">present / will<br><small>Zero &amp; First</small></div><div class="arr">➜</div><div class="step">IF + past ➜ would<br><small>unreal present</small></div><div class="arr">➜</div><div class="step">IF + had done ➜ would have done<br><small>past regret</small></div></div></div>';
+ if(/passive/.test(t))return '<div class="vizcard" dir="ltr"><h3>Passive transformation</h3><div class="flow"><div class="step">ACTIVE<br>The team built the bridge.</div><div class="arr">➜</div><div class="step">Object first<br>The bridge …</div><div class="arr">➜</div><div class="step">BE + past participle<br>was built</div><div class="arr">➜</div><div class="step">PASSIVE<br>The bridge was built in 1990.</div></div></div>';
+ if(/article/.test(t))return '<div class="vizcard" dir="ltr"><h3>Articles — decision tree</h3><div class="flow"><div class="step">Specific &amp; known?<br><b>THE</b> sun</div><div class="arr">➜</div><div class="step">One, consonant sound?<br><b>A</b> book</div><div class="arr">➜</div><div class="step">One, vowel sound?<br><b>AN</b> apple</div><div class="arr">➜</div><div class="step">General / plural?<br><b>—</b> Books are useful.</div></div></div>';
+ if(/comparative|superlative|as…as|as\.\.\.as/.test(t))return '<div class="vizcard" dir="ltr"><h3>Comparisons — size scale</h3><svg viewBox="0 0 600 150"><rect x="60" y="90" width="70" height="40" fill="#17A9B8"/><rect x="240" y="60" width="90" height="70" fill="#F5B800"/><rect x="440" y="25" width="110" height="105" fill="#F28C28"/><text x="95" y="148" text-anchor="middle" font-weight="bold" fill="#0B2455">big</text><text x="285" y="148" text-anchor="middle" font-weight="bold" fill="#0B2455">bigger than</text><text x="495" y="148" text-anchor="middle" font-weight="bold" fill="#0B2455">the biggest</text></svg></div>';
+ if(/modal|must|should|can/.test(t))return '<div class="vizcard" dir="ltr"><h3>Modals — strength ladder</h3><div class="flow"><div class="step">CAN<br><small>ability</small></div><div class="arr">➜</div><div class="step">SHOULD<br><small>advice</small></div><div class="arr">➜</div><div class="step">MUST / HAVE TO<br><small>obligation</small></div><div class="arr">➜</div><div class="step">MUSTN\'T<br><small>prohibited</small></div></div></div>';
+ if(/present perfect/.test(t))return '<div class="vizcard" dir="ltr"><h3>Present Perfect — past connected to now</h3><div class="viz">'+timeline([[22,"● ● ●","experiences"],[50,"NOW","result today"],[80,"since / for","time link"]])+'</div></div>';
+ if(/past/.test(t))return '<div class="vizcard" dir="ltr"><h3>Past — finished time</h3><div class="viz">'+timeline([[25,"✕","finished event"],[50,"NOW",""],[80,"",""]])+'</div></div>';
+ if(/continuous/.test(t))return '<div class="vizcard" dir="ltr"><h3>Continuous — action in progress</h3><div class="viz">'+timeline([[30,"〜〜〜","in progress"],[55,"NOW","happening"],[82,"〜〜〜","continuing"]])+'</div></div>';
+ if(/future|going to|will/.test(t))return '<div class="vizcard" dir="ltr"><h3>Future — plans &amp; decisions</h3><div class="viz">'+timeline([[20,"",""],[45,"NOW","decision"],[78,"★","plan / promise"]])+'</div></div>';
+ if(/present/.test(t))return '<div class="vizcard" dir="ltr"><h3>Present Simple — habits &amp; facts</h3><div class="viz">'+timeline([[18,"●","every day"],[38,"●","usually"],[58,"●","always"],[80,"●","facts"]])+'</div></div>';
+ return "";
+}
+function grammarViz(){
+ var g=GRAMMAR[grammarIdx];if(!g)return "";
+ var title=g.title.split("—")[0].trim();
+ var ex=(g.examples&&g.examples[0])||"";
+ var branches=[["Level",g.lv+" lesson"],["Form",title],["Use",(g.explain||"").split(/[.:]/)[0]],["Example",ex],["Signal words","look for time words"],["Practice","press Check below"]];
+ return '<div class="vizcard" dir="ltr"><h3>🧠 Mind Map — '+esc2(title)+'</h3><div class="viz">'+mindMap(title,branches)+'</div></div>'+ruleViz(g);
+}
+function cefrLadder(active){
+ var lv=["A1","A2","B1","B2","C1"],cols=["#17A9B8","#0E8895","#F5B800","#F28C28","#D02020"];
+ return '<div class="vizcard" dir="ltr"><h3>CEFR Level Ladder</h3><div class="cefr">'+lv.map(function(l,i){
+  return '<div style="background:'+cols[i]+';opacity:'+(active&&active!==l?0.45:1)+';transform:translateY('+((4-i)*4)+'px)">'+l+(active===l?" ★":"")+'</div>';}).join("")+'</div><p class="sub">A1 Beginner ➜ A2 Elementary ➜ B1 Intermediate ➜ B2 Upper-intermediate ➜ C1 Advanced</p></div>';
+}
+function progressViz(){
+ var done=Object.keys(S.done||{}).length;
+ var pct=Math.min(100,Math.round((S.xp||0)/10));
+ return '<div class="vizcard" dir="ltr"><h3>📊 Your Progress Infographic</h3>'
+  +'<div class="kv"><span>Level</span><span>'+esc2(S.level||"Not tested yet")+'</span></div>'
+  +'<div class="kv"><span>XP</span><span>'+(S.xp||0)+'</span></div><div class="wbar"><i style="width:'+pct+'%"></i></div>'
+  +'<div class="kv"><span>Day streak</span><span>'+(S.streak||0)+' days</span></div>'
+  +'<div class="kv"><span>Completed activities</span><span>'+done+'</span></div>'
+  +'<div class="flow" style="margin-top:10px"><div class="step">1 · Test your level</div><div class="arr">➜</div><div class="step">2 · Daily plan</div><div class="arr">➜</div><div class="step">3 · Speak &amp; shadow</div><div class="arr">➜</div><div class="step">4 · Retest &amp; grow</div></div></div>'
+  +cefrLadder(S.level);
+}
+function themeBanner(){
+ var t=(typeof VOCAB_THEMES!=="undefined"&&VOCAB_THEMES[vocabTheme])||{theme:"Vocabulary",lv:""};
+ var icons={"Daily Life":"☀","Family & Home":"⌂","Food & Health":"✚","Travel":"✈","Work & Study":"✎","Technology":"▣","Environment":"♣","Business":"⬢","Society & Media":"◉","Academic English":"§"};
+ return '<div class="vizcard" dir="ltr"><svg viewBox="0 0 600 120"><defs><linearGradient id="vg" x1="0" x2="1"><stop offset="0" stop-color="#0B2455"/><stop offset="1" stop-color="#17A9B8"/></linearGradient></defs><rect width="600" height="120" rx="16" fill="url(#vg)"/><circle cx="70" cy="60" r="38" fill="#F5B800"/><text x="70" y="76" text-anchor="middle" font-size="40" fill="#0B2455">'+(icons[t.theme]||"Aa")+'</text><text x="130" y="55" font-size="26" font-weight="bold" fill="#fff">'+esc2(t.theme)+'</text><text x="130" y="86" font-size="16" fill="#8FD8E0">Level '+esc2(t.lv)+' · illustrated word cards · listen &amp; repeat</text><circle cx="540" cy="30" r="18" fill="#F5B800" opacity=".7"/><circle cx="575" cy="85" r="12" fill="#fff" opacity=".5"/></svg></div>';
+}
+function storyBanner(){
+ var st2=(typeof STORIES!=="undefined"&&STORIES[storyIdx])||{title:"Story",lv:""};
+ var hues=[["#0B2455","#17A9B8"],["#7a2e0e","#F28C28"],["#0e4d2e","#17A9B8"],["#4a0e5c","#D02020"]];
+ var c=hues[storyIdx%hues.length];
+ return '<div class="vizcard" dir="ltr"><svg viewBox="0 0 600 150"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+c[0]+'"/><stop offset="1" stop-color="'+c[1]+'"/></linearGradient></defs><rect width="600" height="150" rx="16" fill="url(#sg)"/><circle cx="510" cy="42" r="24" fill="#F5B800"/><path d="M0 120 Q150 70 300 115 T600 105 V150 H0 Z" fill="#0B2455" opacity=".55"/><path d="M0 135 Q200 95 400 130 T600 125 V150 H0 Z" fill="#071633" opacity=".8"/><text x="28" y="52" font-size="25" font-weight="bold" fill="#fff">'+esc2(st2.title||"Story")+'</text><text x="28" y="80" font-size="15" fill="#8FD8E0">Level '+esc2(st2.lv||"")+' · read, listen sentence by sentence, answer</text></svg></div>';
+}
+function examViz(){
+ return '<div class="vizcard" dir="ltr"><h3>🎯 Exam Visual Guide</h3>'
+  +'<div class="kv"><span>STEP Reading</span><span>40%</span></div><div class="wbar"><i style="width:40%"></i></div>'
+  +'<div class="kv"><span>STEP Structure</span><span>40%</span></div><div class="wbar"><i style="width:40%"></i></div>'
+  +'<div class="kv"><span>STEP Listening</span><span>20%</span></div><div class="wbar"><i style="width:20%"></i></div>'
+  +'<div class="flow" style="margin-top:10px"><div class="step">IELTS<br><small>Listening · Reading<br>Writing · Speaking</small></div><div class="arr">➜</div><div class="step">STEP<br><small>Reading · Structure<br>Listening</small></div><div class="arr">➜</div><div class="step">TOEFL · PTE<br>Duolingo · TOEIC<br><small>Cambridge too</small></div></div></div>';
+}
+function stepsViz(title,steps){
+ return '<div class="vizcard" dir="ltr"><h3>'+title+'</h3><div class="flow">'+steps.map(function(s,i){
+  return (i?'<div class="arr">➜</div>':"")+'<div class="step">'+s+'</div>';}).join("")+'</div></div>';
+}
+var VIZ={
+ home:progressViz,
+ placement:function(){return cefrLadder(S.level)+stepsViz("Placement — how it works",["30 questions","Grammar · Vocabulary","Reading · Listening","Your CEFR level"]);},
+ daily:function(){return stepsViz("Your 10-Minute Day",["Warm-up words","Grammar focus","Speak aloud","Shadow &amp; review"]);},
+ talk:function(){return stepsViz("Conversation Flow",["Choose a topic","Answer aloud","Follow-up question","Improve your sentence"]);},
+ speak:function(){return stepsViz("Speaking Coach",["Read the prompt","Record your voice","Listen to yourself","Repeat stronger"]);},
+ shadow:function(){return stepsViz("Shadowing Method",["Listen","Pause &amp; repeat","Match the rhythm","Save hard sentences"]);},
+ pron:function(){return stepsViz("Pronunciation Lab",["US or UK voice","Hear the pair","Say both words","Stress the right syllable"]);},
+ read:storyBanner,
+ write:function(){return stepsViz("Writing Builder",["Plan ideas","Write sentences","Linking words","Check &amp; compare model"]);},
+ vocab:themeBanner,
+ grammar:grammarViz,
+ exams:examViz,
+ business:function(){return stepsViz("Business &amp; Interviews",["Key phrases","Interview questions","Answer with STAR","Sound confident"]);},
+ teacher:function(){return stepsViz("Teacher Corner — TEFL / TESOL",["Plan the lesson","Engage learners","Check understanding","Reflect &amp; improve"]);},
+ radio:function(){return stepsViz("English Radio",["Choose a station","Listen live","Note new words","Shadow the presenter"]);},
+ progress:progressViz
+};
+Object.keys(VIZ).forEach(function(id){
+ if(!RENDER[id])return;var orig=RENDER[id];
+ RENDER[id]=function(){orig();var el=document.getElementById("page-"+id);if(!el)return;
+  try{el.insertAdjacentHTML("afterbegin",VIZ[id]());}catch(e){}};
+});
+/* Placement result radar */
+var _origFinish=finishPlacement;
+finishPlacement=function(){
+ _origFinish();
+ var box=document.getElementById("plResult");if(!box||!box.innerHTML)return;
+ var by={};PLACEMENT_SET.forEach(function(q,i){by[q.skill]=by[q.skill]||{ok:0,total:0};by[q.skill].total++;if(placementAnswers[i]===q.a)by[q.skill].ok++;});
+ var keys=Object.keys(by);if(keys.length<3)return;
+ var cx=200,cy=150,R=105,n=keys.length;
+ function pt(i,r){var a=-Math.PI/2+i*2*Math.PI/n;return (cx+r*Math.cos(a)).toFixed(1)+","+(cy+r*Math.sin(a)).toFixed(1);}
+ var grid=[0.33,0.66,1].map(function(f){return '<polygon points="'+keys.map(function(_,i){return pt(i,R*f);}).join(" ")+'" fill="none" stroke="#c9d8ee"/>';}).join("");
+ var poly=keys.map(function(k,i){return pt(i,R*(by[k].ok/by[k].total));}).join(" ");
+ var labels=keys.map(function(k,i){var p=pt(i,R+26).split(",");return '<text x="'+p[0]+'" y="'+p[1]+'" text-anchor="middle" font-size="14" font-weight="bold" fill="#0B2455">'+esc2(k)+' '+Math.round(by[k].ok/by[k].total*100)+'%</text>';}).join("");
+ box.insertAdjacentHTML("beforeend",'<div class="vizcard" dir="ltr"><h3>🕸️ Skill Radar</h3><svg viewBox="0 0 400 300">'+grid+'<polygon points="'+poly+'" fill="#17A9B8" fill-opacity=".45" stroke="#0E8895" stroke-width="3"/>'+labels+'</svg></div>');
+};
+})();
+
 try{speakLevel=S.level||"A2";shadowLevel=S.level||"A2";setAccent(S.accent||"en-US");applyLang();refreshHead();window.__peBooted=true;}catch(e){var m=document.getElementById("bootMsg");if(m)m.innerHTML="<b>⚠️ تعذّر بدء التطبيق هنا.</b> افتح الملف في Chrome من قائمة ⋮ وسيعمل كاملًا.";}
 </script>
 </body>
