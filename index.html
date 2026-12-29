@@ -9194,5 +9194,130 @@ if(window.PAGES&&!PAGES.some(function(p){return p[0]==="insights";})){
 if(location.hash.indexOf("#insights")===0){go("insights");}
 })();
 </script>
+<script>
+/* AI Assessment policy + Testing & Validation dashboard (Phase 6).
+   Binding rule: official criteria are a reference for assessment;
+   the AI is NOT an official examiner. Every automated result is an
+   educational training estimate, validated against samples marked
+   by independent human assessors before any reliability claim. */
+(function(){"use strict";window.RENDER=window.RENDER||{};
+var CRITERIA=[
+["Fluency and Coherence","الطلاقة والترابط","Relevance, development, linking, pace, pauses — with caps so long irrelevant or repetitive answers cannot score high."],
+["Lexical Resource","الثروة اللغوية","Range, collocation and topic vocabulary, length-adjusted; repetition is penalised."],
+["Grammatical Range and Accuracy","المدى والدقة النحوية","Structures actually used versus error density per 100 words."],
+["Pronunciation","النطق","From real microphone audio only (recognition confidence as an intelligibility indicator). Never scored from typed text — shown as «غير مقيّمة من النص» and excluded."]];
+var SUITES=[
+["🧪","1. Functional Testing","الاختبار الوظيفي","✅","ناجح — بناء وحداتي حتمي وفحص نقر شامل بلا أخطاء ولا أزرار فارغة (29 ديسمبر 2026).","Deterministic modular build; full click audit, zero errors, zero empty buttons (29 Dec 2026)."],
+["⚡","2. Performance Testing","اختبار الأداء","🔄","جارٍ — حجم الملف الواحد ضمن ميزانية 1.6MB؛ قياس iOS على جهاز حقيقي ما زال مطلوبًا قبل الإطلاق.","Single file within the 1.6MB budget; real-device iOS measurement still required before launch."],
+["🔐","3. Security Testing","اختبار الأمان","✅","ناجح — بوابة جودة/أمان: لا مفاتيح في المتصفح، لا eval، مضيفون خارجيون بقائمة سماح.","Quality/security gate green: no browser keys, no eval, external hosts allow-listed."],
+["🎓","4. Educational Validation","التحقق التعليمي","🟡","قيد الإعداد — معايرة التقديرات مقابل عينات يصححها مقيّمون بشريون مستقلون؛ لا ادعاء موثوقية قبلها.","Calibration against independently human-marked samples pending; no reliability claim before it."],
+["📱","5. Cross-device Testing","اختبار الأجهزة","🔄","جارٍ — فحص 360/390px بلا فيض أفقي؛ تأكيد iPhone Safari الحقيقي (صوت وميكروفون) من Mr Amr.","360/390px checks with no horizontal overflow; real iPhone Safari audio/mic confirmation pending."]];
+RENDER.aipolicy=function(){var el=document.getElementById("page-aipolicy");if(!el)return;
+el.innerHTML='<div class="card"><h2>⚖️ '+L("سياسة تقييم الذكاء الاصطناعي","AI Assessment Policy")+'</h2>'
++'<p><b>'+L("قاعدة ملزمة: نستخدم المعايير الرسمية مرجعًا للتقييم، ولا ندّعي أن الذكاء الاصطناعي أصبح ممتحنًا رسميًا.","Binding rule: we use official criteria as a reference for assessment; we do not claim the AI has become an official examiner.")+'</b></p>'
++'<p>'+L("كل نتيجة آلية تُعرض باعتبارها تقديرًا تعليميًا تدريبيًا، مع أدلة رقمية وحدود صريحة، وتُختبر مقابل عينات يصححها مقيّمون بشريون مستقلون قبل أي ادعاء موثوقية. لا اعتماد ولا تأييد من أي جهة رسمية.","Every automated result is shown as an educational training estimate, with numeric evidence and explicit limits, and is validated against samples marked by independent human assessors before any reliability claim. No accreditation or endorsement by any official body.")+'</p>'
++'<h3>'+L("معايير Speaking الأربعة — توزيع الملاحظات","Speaking: feedback across the four criteria")+'</h3>'
++CRITERIA.map(function(c){return '<div class="card" style="margin:8px 0"><h4>'+c[0]+' — '+c[1]+'</h4><p>'+c[2]+'</p></div>';}).join("")
++'<p>'+L("نفس المبدأ في الكتابة: أربعة معايير منفصلة بأدلة وخطوة تطوير لكل معيار، بلا مكافأة على الطول، وعقوبة على الحشو والقوالب المحفوظة خارج الموضوع.","The same principle in writing: four separate criteria with evidence and a development step each, no reward for length, penalties for memorised off-topic filler.")+'</p></div>'
++'<div class="card"><h2>🧪 '+L("المرحلة السادسة: Testing & Validation","Phase 6: Testing & Validation")+'</h2>'
++'<p><b>'+L("لن نطلق المنصة بمجرد أن تعمل الصفحات. خمس مجموعات اختبارات:","We will not launch the platform just because the pages work. Five test suites:")+'</b></p>'
++SUITES.map(function(s){return '<div class="card" style="margin:8px 0"><h4>'+s[3]+' '+s[0]+' '+s[1]+' — '+s[2]+'</h4><p>'+L(s[4],s[5])+'</p></div>';}).join("")
++'<h3>📱 '+L("مصفوفة الأجهزة والمتصفحات","Cross-device matrix")+'</h3>'
++["iPhone Safari — "+L("الصوت والميكروفون أولوية قصوى","audio & microphone top priority"),"Android Chrome","Desktop Chrome","Desktop Safari","Microsoft Edge",L("الأجهزة اللوحية Tablets","Tablets"),L("إنترنت ضعيف — تحميل تدريجي ووضع أوفلاين","Weak internet — progressive loading & offline mode")].map(function(d){return '<p>• '+d+'</p>';}).join("")
++'<h3>🔐 '+L("الصلاحيات وعدم تسرب البيانات","Permissions & no data leakage")+'</h3>'
++'<p>'+L("الطالب يرى بياناته فقط، والمعلم طلاب فصوله فقط، والمؤسسة نطاقها فقط — قواعد وصول على مستوى الصف (RLS) في قاعدة البيانات، واختبار تسرب بين الطلاب قبل أي إطلاق. لا يرى طالب بيانات طالب آخر أبدًا.","A student sees only their own data, a teacher only their classes, an institution only its scope — row-level security (RLS) in the database, and cross-student leakage tests before any launch. No student ever sees another student’s data.")+'</p>'
++'<h3>🚀 '+L("إطلاق تدريجي — لا إطلاق عالمي مفاجئ","Gradual launch — no sudden global release")+'</h3>'
++[["Beta 1",L("مستخدمون مختارون للتجربة والملاحظات","selected users for trial and feedback")],["Beta 2",L("مدارس ومراكز تدريب شريكة","partner schools and training centres")],["Release 1.0",L("إطلاق عام بعد اجتياز البوابات","public launch after passing the gates")],["Version 1.1",L("تحسينات من الاستخدام الفعلي","improvements from real usage")],["Version 2.0",L("خدمات وأسواق جديدة","new services and markets")]].map(function(r){return '<p><b>'+r[0]+':</b> '+r[1]+'</p>';}).join("")
++'<p><b>⛔ '+L("المنصة ليست جاهزة عالميًا حتى تجتاز اختبارات الأداء والأمان والتقييم التعليمي كلها.","The platform is not globally ready until performance, security and educational assessment testing all pass.")+'</b></p>'
++'<div class="card" style="border:3px solid var(--gold)"><h3>🏆 '+L("إطار تقييم مستقل بأسلوب Cambridge — ميزتنا التنافسية","Independent Cambridge-style Assessment Framework — our differentiator")+'</h3>'
++'<p>'+L("أولوية قصوى: إطار تقييم خاص بنا مستلهم من صرامة معايير Cambridge ومرتبط بمخرجات CEFR القابلة للقياس — مستقل تمامًا، بلا انتساب أو اعتماد أو شراكة مع Cambridge. قيمته تُثبت بالمعايرة مقابل مقيّمين بشريين مستقلين وبأدلة تحسن الطالب قبل/بعد.","Top priority: our own assessment framework inspired by the rigour of Cambridge criteria and tied to measurable CEFR outcomes — fully independent, with no affiliation, accreditation or partnership with Cambridge. Its value is proven by calibration against independent human assessors and by before/after improvement evidence.")+'</p>'
++'<div id="aipolicy-report"></div></div>'
++'<div class="card"><h3>📐 '+L("من تطبيق اختبارات إلى منصة تقييم — قواعد القياس","From Quiz App to Assessment Platform — measurement rules")+'</h3>'
++'<p><b>⛔ '+L("لا نحوّل متوسط النسب المئوية إلى مستوى CEFR أبدًا.","We never auto-average percentages into a CEFR level.")+'</b> '
++L("المستوى يُحدد بدرجات قطع (Cut Scores) من اختبارات مرجعية Benchmark ومعايرة إحصائية وتحقق من الصدق، لا بحساب متوسط مهارات.","Level is set by cut scores from benchmark tests, statistical calibration and validity evidence — not by averaging skill percentages.")+'</p>'
++[["Item Difficulty","صعوبة البند","نسبة من يجيب صحيحًا لكل سؤال؛ البنود شديدة السهولة/الصعوبة تُراجع."],
+["Item Discrimination","تمييز البند","قدرة السؤال على التفرقة بين المتقن وغير المتقن؛ التمييز السالب يُحذف أو يُصلح."],
+["Reliability","الثبات","اتساق النتائج عبر صور متوازية وإعادة قياس قبل/بعد."],
+["Validity","الصدق","هل نقيس المهارة المقصودة فعلًا؟ أدلة محتوى وبنية وارتباط بمهام حقيقية."],
+["Standard Setting","وضع المعايير","لجنة خبراء تحدد درجات القطع لكل مستوى CEFR بأساليب موثقة."],
+["Human Rater Agreement","اتفاق المقيّمين البشريين","مقيّمان مستقلان للعينة نفسها وقياس نسبة الاتفاق قبل اعتماد أي درجة آلية."]]
+.map(function(r){return '<p><b>'+r[0]+' — '+r[1]+':</b> '+r[2]+'</p>';}).join("")
++'<p>'+L("المحتوى الحالي كله يُجرد ويُرحّل إلى قاعدة بيانات منظمة (بنود موسومة بالمستوى والمهارة والمخرج) من غير فقد أي قسم أو سؤال — الترحيل إضافة تنظيم، لا حذف.","All existing content is inventoried and migrated into an organised database (items tagged by level, skill and outcome) with no loss of any section or question — migration adds structure, never deletes.")+'</p></div>'
++'<div class="card"><h3>🔍 '+L("تدقيق المحتوى — إعادة عدّ من بيانات التطبيق (29 ديسمبر 2026)","Content audit — recounted from app data (29 Dec 2026)")+'</h3>'
++[["Vocabulary","2,570 (2,568 unique) — C2: 121 only ⚠️"],["Conversation topics","306"],["Shadowing","600 (100×A1–C2)"],["Placement bank","206"],["Grammar","60 (10/level)"],["Reading stories","40 — no C2 ⚠️"],["Writing","128"],["Speaking","240"],["Tongue twisters","500"],["STEP","356"],["IELTS mocks","3 bases in data — earlier 10 claim corrected ⚠️"],["Badges","12 — motivation only, never CEFR evidence"]]
+.map(function(r){return '<p><b>'+r[0]+':</b> '+r[1]+'</p>';}).join("")
++'<p><b>Metadata '+L("لكل بند","per item")+':</b> ID · CEFR · skill · outcome · difficulty · answer · explanation · audio/media · review status · version</p>'
++'<p>'+L("إجراءات: موازنة C2، قصص C2، وسم مستوى واحد، تحقق صوت الشادوينج سطرًا سطرًا، صعوبة/تمييز بنود التحديد من بيانات الإجابات.","Actions: rebalance C2, add C2 stories, single-level tagging, line-by-line shadowing audio check, placement item statistics from response data.")+'</p></div>'
++'<div class="card"><h3>👥 '+L("الفريق والحوكمة","Team & governance")+'</h3>'
++'<p><b>⛔ '+L("لا محتوى في النسخة العالمية من غير مراجعة جودة موثقة (review status) واعتماد أكاديمي.","No content enters the global version without documented quality review (review status) and academic approval.")+'</b></p>'
++[["Product Owner — Mr Amr","الرؤية والقرارات النهائية"],["Tech Lead","المعمارية والجودة التقنية"],["Full-stack Developer","الواجهات والخادم وقاعدة البيانات"],["UI/UX Designer","التجربة والوصول WCAG"],["ELT Academic Lead","المحتوى وCEFR"],["Assessment Specialist","القياس والمعايرة ودرجات القطع"],["AI Engineer","المعلم والتقييم الآلي"],["QA Engineer","الاختبارات الخمسة وبوابات الإطلاق"]]
+.map(function(r){return '<p><b>'+r[0]+':</b> '+r[1]+'</p>';}).join("")
++'<p>'+L("في البداية قد يقوم الشخص نفسه بأكثر من دور — بشرط فصل المراجعة عن الإنتاج في المحتوى والتقييم.","Early on one person may hold several roles — provided content/assessment review stays separate from production.")+'</p></div>'
++'<button class="btn" id="aipolicy-selftest">▶️ '+L("شغّل فحصًا ذاتيًا حيًا على هذا الجهاز","Run a live self-check on this device")+'</button>'
++'<div id="aipolicy-selftest-out" aria-live="polite" style="margin-top:10px"></div></div>';
+/* Student report: CEFR + skill % bars + recommended actions.
+   Real data from S.done/S.known/S.mistakes when present;
+   otherwise an explicitly labelled illustrative sample. */
+(function(){var rep=document.getElementById("aipolicy-report");if(!rep)return;
+var SK=[["🎧","الاستماع","Listening","shadow",["listen","shadow","radio"]],
+["🗣️","التحدث","Speaking","speak",["speak","talk","tutor","role","challenge"]],
+["📖","القراءة","Reading","read",["read","course"]],
+["✍️","الكتابة","Writing","write",["write","writing"]],
+["📚","المفردات","Vocabulary","vocab",["vocab","phrase"]],
+["🧩","القواعد","Grammar","grammar",["grammar"]],
+["👄","النطق","Pronunciation","pron",["pron","twister"]]];
+var done=Object.keys((window.S&&S.done)||{});
+var hasData=done.length>0||((window.S&&S.known)||[]).length>0;
+var sample={Listening:62,Speaking:48,Reading:71,Writing:55,Vocabulary:68,Grammar:52,Pronunciation:44};
+var rows=SK.map(function(k){
+ var tasks=done.filter(function(d){return k[4].some(function(p){return d.indexOf(p)===0;});}).length;
+ var mistakes=(window.S&&S.mistakes&&S.mistakes[k[3]])||0;
+ var pct;
+ if(hasData){pct=Math.min(70,tasks*7);
+  if(k[2]==="Vocabulary")pct=Math.min(85,pct+Math.min(40,((S.known||[]).length)/3));
+  pct=Math.max(0,Math.min(100,Math.round(pct-mistakes*2)));}
+ else pct=sample[k[2]];
+ return {ic:k[0],ar:k[1],en:k[2],page:k[3],pct:pct,tasks:tasks};});
+var weak=rows.slice().sort(function(a,b){return a.pct-b.pct;}).slice(0,3);
+var lvl=(window.S&&S.level)||"";
+rep.innerHTML='<h4>📋 '+L("تقرير الطالب","Student Report")+' — CEFR: '+(lvl?lvl:L("غير مقاس بعد","not measured yet"))+'</h4>'
++(hasData?'<p>'+L("من بياناتك الفعلية في التطبيق — نسب تقديرية بأدلة مهامك، ليست شهادة مستوى.","From your real in-app data — estimated percentages from your task evidence, not a level certificate.")+'</p>'
+:'<p><b>'+L("نموذج توضيحي فقط — أكمل مهامًا ليظهر تقريرك الحقيقي.","Illustrative sample only — complete tasks to see your real report.")+'</b></p>')
++rows.map(function(r){var col=r.pct>=70?"#1a9e6b":r.pct>=45?"#f5b800":"#d02020";
+ return '<p style="margin:6px 0"><b>'+r.ic+' '+L(r.ar,r.en)+'</b> — '+r.pct+'%'
+ +(hasData?' <small>('+r.tasks+' '+L("مهام","tasks")+')</small>':'')
+ +'<span style="display:block;height:12px;border-radius:6px;background:#e6ebf5;overflow:hidden"><span style="display:block;height:100%;width:'+r.pct+'%;background:'+col+'"></span></span></p>';}).join("")
++'<h4>🎯 '+L("إجراءات موصى بها — أضعف ثلاث مهارات","Recommended actions — three weakest skills")+'</h4>'
++weak.map(function(r){return '<p>• <b>'+L(r.ar,r.en)+' '+r.pct+'%</b> <button class="btn" onclick="go(\''+r.page+'\')">'+L("درّب الآن","Train now")+'</button></p>';}).join("");})();
+var btn=document.getElementById("aipolicy-selftest");
+if(btn)btn.onclick=function(){
+ var out=document.getElementById("aipolicy-selftest-out");
+ var pages=(window.PAGES||[]).length;
+ var empty=[].slice.call(document.querySelectorAll("button")).filter(function(b){return !b.textContent.trim()&&!b.getAttribute("aria-label");}).length;
+ var overflow=document.documentElement.scrollWidth>window.innerWidth+1;
+ var storage=false;try{localStorage.setItem("__pe_test","1");localStorage.removeItem("__pe_test");storage=true;}catch(e){}
+ var mic=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+ var rec=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
+ var tts=!!window.speechSynthesis;
+ var rows=[
+  [L("الأقسام المسجلة","Registered sections"),pages+""],
+  [L("أزرار فارغة بلا تسمية","Empty unlabelled buttons"),empty+""],
+  [L("فيض أفقي","Horizontal overflow"),overflow?L("يوجد ⚠️","yes ⚠️"):L("لا يوجد ✅","none ✅")],
+  [L("حفظ التقدم على الجهاز","On-device progress storage"),storage?"✅":"⚠️"],
+  [L("ميكروفون (getUserMedia)","Microphone (getUserMedia)"),mic?"✅":"⚠️"],
+  [L("تعرف صوتي في المتصفح","Browser speech recognition"),rec?"✅":L("غير متاح هنا — التسجيل والاستماع الذاتي هو البديل","not here — record & self-listen fallback")],
+  [L("نطق الجهاز","Device speech"),tts?"✅":"⚠️"]];
+ out.innerHTML='<div class="card">'+rows.map(function(r){return '<p><b>'+r[0]+':</b> '+r[1]+'</p>';}).join("")
+ +'<p>'+L("فحص حي على جهازك الآن — لا يغني عن معايرة المقيّمين البشريين المستقلين.","A live check on your device now — it does not replace independent human calibration.")+'</p></div>';};};
+if(window.PAGES&&!PAGES.some(function(p){return p[0]==="aipolicy";})){
+PAGES.push(["aipolicy","⚖️","سياسة التقييم والاختبارات","AI Policy & Testing"]);
+var nav=document.getElementById("nav"),main=document.getElementById("main");
+if(nav&&main&&!document.getElementById("nav-aipolicy")){
+var b=document.createElement("button");b.id="nav-aipolicy";b.textContent="⚖️ AI Policy & Testing";
+b.onclick=function(){go("aipolicy");};nav.appendChild(b);
+var s=document.createElement("section");s.className="page";s.id="page-aipolicy";main.appendChild(s);}}
+if(location.hash.indexOf("#aipolicy")===0){go("aipolicy");}
+})();
+</script>
 </body>
 </html>
