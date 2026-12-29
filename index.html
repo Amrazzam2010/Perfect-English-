@@ -3123,7 +3123,9 @@ function ttsFail(text,reason){peOnlineFail(PE_TTS.token,reason);}
 /* iOS / in-app browsers (WhatsApp WKWebView): speechSynthesis is often silent and
    any delayed fallback loses the user gesture, so <audio>.play() gets rejected.
    On those, online TTS must start FIRST and synchronously inside the click. */
+function peExternalAudioDisabled(){try{return localStorage.getItem("peDisableExternalAudio")==="1";}catch(e){return false;}}
 function ttsPreferOnline(){
+ if(peExternalAudioDisabled())return false; /* learner choice: no text to external TTS */
  var ua=navigator.userAgent||"";
  var ios=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
  var inApp=/WhatsApp|FBAN|FBAV|Instagram|Line\/|MicroMessenger|; wv\)/i.test(ua);
@@ -3143,6 +3145,7 @@ function ttsEndpoints(tl,chunk){
  return urls;
 }
 function peOnlineSpeak(token){
+ if(peExternalAudioDisabled()){peBarError(L("الصوت الخارجي معطّل باختيارك — لن يُرسل أي نص لخدمة خارجية.","External audio is disabled by your choice — no text will be sent to an external service."));return;}
  PE_TTS.mode="online";PE_TTS.idx=0;PE_TTS.playing=true;
  var tl=/[\u0600-\u06FF]/.test(PE_TTS.lastText)?"ar":(S.accent==="en-GB"?"en-GB":"en");
  function next(){
@@ -10212,6 +10215,61 @@ var KPIS=[["Published items with spec+review","100%","registry count","each rele
 function table(rows){return '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">'+
  rows.map(function(r){return '<tr>'+r.map(function(c){return '<td style="border:1px solid #d7e0ef;padding:6px;vertical-align:top">'+esc(c)+'</td>';}).join("")+'</tr>';}).join("")+'</table></div>';}
 function card(t,body){return '<div class="card"><h3>'+t+'</h3>'+body+'</div>';}
+/* ---- Release 1 checklist: P0 launch blockers, P1 in-release, P2 deferred.
+   Goal: trust & reliability, not a feature dump. Prepared != live. ---- */
+var RELEASE1=[
+ /* id, priority, item, owner, acceptance, status, evidence/closure */
+ ["R1-01","P0","Scope frozen: trust & reliability only; no new feature dump","Mr. Amr (product) / Hamza (tech)","Scope + acceptance + owner + closure evidence recorded per item","✅ Closed","This checklist + docs/RELEASE1-CHECKLIST.md"],
+ ["R1-02","P0","Language switch preserves placement attempt (question, answers, timer)","Hamza","Switch AR/EN mid-test + reload: zero loss","✅ Closed","PE_RECOVERY_TEST + autosave; restart only by explicit button"],
+ ["R1-03","P0","Ambiguous vocab items (flower/frog): context or accepted alternatives; reviewed by TWO specialists","Mr. Amr + 2nd ELT specialist","Every item: skill, CEFR, accepted + alternatives, explanation; 2-specialist sign-off","⛔ OPEN — launch blocker","Ambiguous items removed/contextualised, alternatives accepted; second-specialist review NOT yet done"],
+ ["R1-04","P0","Writing: task relevance separate from grammar/vocab/organization; coverage + language samples","Hamza / human raters","Off-task sample never 'strong'; sample set across levels & AR/EN prompts checked","🟡 Partial — blocker until human sample review","PE_WRITING_GATE + PE_WRITING_SAMPLES self-check; human-reviewed sample pending"],
+ ["R1-05","P0","Save / sync status / recovery truthful","Hamza","Progress survives reload; sync shown 'prepared — not activated' everywhere","✅ Closed","Local-first save; home/account/privacy wording unified"],
+ ["R1-06","P0","External audio/data: destination, purpose, disclosure, learner choice to disable","Hamza","Inventory shown before use; disable toggle stops external TTS; unresolved = disclosed","🟡 Partial — provider retention UNVERIFIED","Inventory + peDisableExternalAudio toggle; Google/Youdao/browser-vendor retention not verified — disclosed, never claimed"],
+ ["R1-07","P0","Regression tests before every publish","Hamza","npm test + trust audit pass; no publish on failure","✅ Closed","tests/test.mjs incl. Release-1 checks; prepublish gate in docs"],
+ ["R1-08","P1","Student journey separate from teacher/planning/admin","Hamza","Goal → level → today's lesson first; teacher tools separate","✅ Closed","Journey card + separate sections; 'no data yet' not 'weak'"],
+ ["R1-09","P1","Listening pilot: ONE level first (gist/detail/dialogue)","Mr. Amr","Pilot tasks replay/speed/script-after-attempt; retention after days","🟡 Pilot ready","3 task types live in gates page; learner pilot data pending"],
+ ["R1-10","P1","Content gate: version, review status, withdraw path","Mr. Amr","Each unit author/reviewer/level/skill/goal/source/version; withdraw = remove + note","🟡 Partial","Registry in app; full per-unit registry pending"],
+ ["R1-11","P1","Accessibility on mobile (WCAG 2.2 reference, no conformance claim)","Hamza","Keyboard/focus, screen reader, contrast, zoom, ≥44px, RTL/LTR","🟡 Partial","Checklist + 390px no-overflow; full audit pending"],
+ ["R1-12","P1","Minimal analytics: NO answer text, NO recordings; baseline first","Hamza","Only counts/XP/tasks locally; sample+period shown; used ≠ improved","✅ Closed","Local-only metrics; no text/audio analytics"],
+ ["R1-13","P2","Cloud sync / accounts","—","Deferred until real multi-device test passes","⏸ Deferred","Prepared only; not announced as available"],
+ ["R1-14","P2","Full listening library; reliable pronunciation & writing scores","—","Deferred until calibrated with human raters","⏸ Deferred","Training estimates only until calibration"],
+ ["R1-15","P2","Class management / institution tools","—","Deferred until need proven by real classes","⏸ Deferred","Demo labelled demo; no fake students"]];
+window.PE_RELEASE1=RELEASE1;
+window.PE_WRITING_SAMPLES=[
+ {task:["school","uniform"],text:"The cat sleeps under the tree every afternoon.",expect:"Off-task"},
+ {task:["school","uniform"],text:"School uniform helps students feel equal at school.",expect:"On-task"},
+ {task:["travel","train"],text:"I travelled by train because travel by train is calm.",expect:"On-task"}];
+window.PE_RELEASE1_GATE=function(){
+ var p0=RELEASE1.filter(function(r){return r[1]==="P0";});
+ var open=p0.filter(function(r){return r[5].indexOf("Closed")<0;});
+ var samples=window.PE_WRITING_SAMPLES.map(function(s){
+   return window.PE_WRITING_GATE(s.text,s.task).label.indexOf(s.expect)===0;});
+ return {p0Total:p0.length,p0Open:open.map(function(r){return r[0];}),
+  launchAllowed:open.length===0,
+  rule:"No release before every P0 is closed and acceptance passes: no critical correction, progress-loss or disclosure defects. IELTS results are unofficial training estimates.",
+  writingSamplesPass:samples.every(Boolean)};};
+function release1Card(){
+ var g=window.PE_RELEASE1_GATE();
+ var badge=function(p){return p==="P0"?"🔴 P0":p==="P1"?"🟠 P1":"⚪ P2";};
+ return '<div id="release1-checklist">'+card("📋 "+L("قائمة تنفيذ الإصدار الأول","Release 1 checklist"),
+  '<p>'+L("الهدف: إصلاح الثقة والموثوقية، لا إضافة كل الميزات. P0 مانع إطلاق، P1 مهم داخل الإصدار، P2 مؤجل.","Goal: fix trust and reliability, not add every feature. P0 blocks launch, P1 is in-release, P2 is deferred.")+'</p>'
+  +'<p><b>'+(g.launchAllowed?"✅ "+L("بوابة الإطلاق مفتوحة","Launch gate open")
+    :"⛔ "+L("بوابة الإطلاق مغلقة — P0 مفتوح: ","Launch gate CLOSED — open P0: ")+g.p0Open.join(", "))+'</b><br>'
+  +L("لا إصدار قبل إغلاق كل P0 ونجاح القبول: لا عيوب حرجة في التصحيح أو فقد التقدم أو الإفصاح. نتائج IELTS تدريبية غير رسمية.","No release before every P0 is closed and acceptance passes: no critical correction, progress-loss or disclosure defects. IELTS results are unofficial training estimates.")+'</p>'
+  +table(RELEASE1.map(function(r){return [badge(r[1])+" "+r[0],r[2],r[3],r[4],r[5],r[6]];}))
+  +'<p>'+L("عينات الكتابة (صلة بالمهمة): ","Writing relevance samples: ")+(g.writingSamplesPass?"✅":"⚠️")
+  +' · '+L("الصوت الخارجي: الوجهة والغرض في الجرد أعلاه، ويمكن تعطيله فلا يُرسل نص لخدمة خارجية؛ احتفاظ المزودين بالبيانات غير موثّق ولا ندّعيه.","External audio: destination/purpose in the inventory above; disable it and no text is sent externally; provider retention is unverified and never claimed.")
+  +' <button class="btn" id="pe-ext-audio-toggle"></button></p>'
+  +'<p>'+L("مؤجل بوعي: المزامنة السحابية حتى اختبار حقيقي متعدد الأجهزة، مكتبة استماع كاملة ودرجات نطق/كتابة موثوقة حتى المعايرة البشرية، وإدارة الصفوف حتى تثبت الحاجة.","Deliberately deferred: cloud sync until real multi-device testing, full listening library and reliable pronunciation/writing scores until human calibration, class management until need is proven.")+'</p>')+'</div>';
+}
+function wireRelease1(el){
+ var b=el.querySelector("#pe-ext-audio-toggle");if(!b)return;
+ var off=false;try{off=localStorage.getItem("peDisableExternalAudio")==="1";}catch(e){}
+ b.textContent=off?L("✅ الصوت الخارجي معطّل — فعّله","✅ External audio disabled — enable it")
+                   :L("🚫 تعطيل الصوت الخارجي","🚫 Disable external audio");
+ b.onclick=function(){try{localStorage.setItem("peDisableExternalAudio",off?"0":"1");}catch(e){}
+   if(typeof RENDER!=="undefined"&&RENDER.gates)RENDER.gates();};
+}
 RENDER.gates=function(){
  var el=document.getElementById("page-gates");if(!el)return;
  var specs=itemSpecs(),rec=window.PE_RECOVERY_TEST();
@@ -10249,7 +10307,9 @@ RENDER.gates=function(){
  +card("10) "+L("الخصوصية","Privacy"),table(PRIVACY)
    +'<p>'+L("توصيات تصميم عامة لا حكم قانوني. لا تقدير IELTS رسمي — تنبيه التدريب دائمًا.","General design guidance, not a legal ruling. No official IELTS estimate — training notice always.")+'</p>')
  +card("11) "+L("مؤشرات الجودة","Quality KPIs"),
-   '<p>'+L("بعد خط أساس، مع حجم العينة والفترة، والتمييز بين «استخدم التطبيق» و«تحسّن في التعلم».","After a baseline, with sample size and period, distinguishing “used the app” from “improved in learning”.")+'</p>'+table(KPIS));
+   '<p>'+L("بعد خط أساس، مع حجم العينة والفترة، والتمييز بين «استخدم التطبيق» و«تحسّن في التعلم».","After a baseline, with sample size and period, distinguishing “used the app” from “improved in learning”.")+'</p>'+table(KPIS))
+ +release1Card();
+ wireRelease1(el);
  el.querySelectorAll("[data-listen]").forEach(function(b){b.onclick=function(){
    var i=+b.dataset.listen,sp=el.querySelector('[data-speed="'+i+'"]');
    if(typeof speak==="function")speak(LISTENING[i].text,{rate:sp?+sp.value:1});};});
@@ -10266,7 +10326,7 @@ if(nav&&main&&!document.getElementById("nav-gates")){
 var b=document.createElement("button");b.id="nav-gates";b.textContent="🚦 Quality Gates";
 b.onclick=function(){go("gates");};nav.appendChild(b);
 var s=document.createElement("section");s.className="page";s.id="page-gates";main.appendChild(s);}}
-if(location.hash.indexOf("#gates")===0){go("gates");}
+if(location.hash.indexOf("#gates")===0){go("gates");if(location.hash.indexOf("release1")>0)setTimeout(function(){var t=document.getElementById("release1-checklist");if(t)t.scrollIntoView();},600);}
 })();
 </script>
 </body>
