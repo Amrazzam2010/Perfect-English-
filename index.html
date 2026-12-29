@@ -381,7 +381,7 @@ function alertBox(msg){var d=document.createElement("div");d.className="note";d.
 var qSeq=0;
 function mcqHTML(q){
   qSeq++;var id="q"+qSeq;var letters=["A","B","C","D","E"];
-  var h='<div class="q" id="'+id+'" data-answer="'+q.a+'">';
+  var h='<div class="q" id="'+id+'" data-answer="'+q.a+'" data-accept="'+(q.accept?q.accept.join(","):q.a)+'">';
   h+='<div class="qhead"><div class="qtext en" dir="ltr">'+esc(q.q)+'</div><button class="checkbtn" onclick="checkMCQ(\''+id+'\')">✓ Check</button></div>';
   if(q.audio)h+='<div class="btnrow"><button class="speakbtn" '+sayAttr(q.audio)+'>🔊 Listen</button></div><div class="transcript en" dir="ltr" style="display:none;margin-top:8px;font-weight:600;text-align:left">📝 Transcript: '+esc(q.audio)+'</div>';
   h+='<div class="opts" dir="ltr">';
@@ -392,21 +392,76 @@ function mcqHTML(q){
 }
 var showArMeaning=false;
 function blankExample(w){var ex=w.ex||"";var word=String(w.word).trim();var escRe=word.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");var re=new RegExp("\\b"+escRe+"(s|es|ed|d|ing)?\\b","i");return re.test(ex)?ex.replace(re,"___"):null;}
-function vocabQuestion(w,others,allowAr){var opts=others.map(function(x){return x.word;});var ans=Math.floor(Math.random()*4);opts.splice(ans,0,w.word);var blank=blankExample(w);var q=blank?("Choose the correct word: \u201c"+blank+"\u201d"):("Which word belongs to the theme \u201c"+w.theme+"\u201d?");if(allowAr&&showArMeaning)q+=" ("+w.ar+")";return {q:q,o:opts,a:ans,why:w.ex};}
+/* Vocabulary item with ONE defensible answer. Blanking an example sentence
+   and offering same-theme words is unfair (flower/frog/stone all fit
+   "We talked about the ___ yesterday"), so we ask theme membership and
+   draw distractors from OTHER themes, verified against ALL_WORDS. */
+function vocabQuestion(w,others,allowAr){
+ var pool=(typeof ALL_WORDS!=="undefined"?ALL_WORDS:[]).filter(function(x){
+   return x.theme!==w.theme&&x.word.toLowerCase()!==String(w.word).toLowerCase();});
+ var seen={},distr=[];
+ for(var i=0;i<pool.length&&distr.length<3;i++){
+   var cand=pool[Math.floor(Math.random()*pool.length)];
+   var key=cand.word.toLowerCase();
+   if(seen[key])continue;
+   /* distractor must not also belong to the target theme under any entry */
+   if(ALL_WORDS.some(function(x){return x.word.toLowerCase()===key&&x.theme===w.theme;}))continue;
+   seen[key]=1;distr.push(cand.word);
+ }
+ if(distr.length<3)distr=(others||[]).slice(0,3).map(function(x){return x.word;});
+ var opts=distr.slice();var ans=Math.floor(Math.random()*4);opts.splice(ans,0,w.word);
+ var q="Which word belongs to the theme \u201c"+w.theme+"\u201d?";
+ if(allowAr&&showArMeaning)q+=" ("+w.ar+")";
+ return {q:q,o:opts,a:ans,why:w.ex};
+}
+/* ---- Typed-answer normalisation: correct English is never rejected for
+   case, curly/straight apostrophes, spacing, final punctuation,
+   contractions, or US/UK spelling variants. Synonyms only where the
+   caller lists them as valid alternatives for that item. ---- */
+var PE_CONTRACTIONS={"don't":"do not","doesn't":"does not","didn't":"did not","can't":"cannot","couldn't":"could not","won't":"will not","wouldn't":"would not","isn't":"is not","aren't":"are not","wasn't":"was not","weren't":"were not","haven't":"have not","hasn't":"has not","hadn't":"had not","i'm":"i am","you're":"you are","he's":"he is","she's":"she is","it's":"it is","we're":"we are","they're":"they are","i've":"i have","we've":"we have","they've":"they have","i'll":"i will","you'll":"you will","we'll":"we will","let's":"let us","that's":"that is","there's":"there is","what's":"what is"};
+function peNormalizeTyped(t){
+ var s=String(t==null?"":t).toLowerCase()
+  .replace(/[\u2018\u2019\u02bc`]/g,"'")
+  .replace(/[\u201c\u201d]/g,'"')
+  .replace(/\s+/g," ").trim()
+  .replace(/^["'\s]+|["'\s.!?,;:]+$/g,"");
+ s=s.split(" ").map(function(w){
+   var bare=w.replace(/[^a-z']/g,"");
+   if(PE_CONTRACTIONS[bare])return PE_CONTRACTIONS[bare];
+   var UK2US={colour:"color",favourite:"favorite",centre:"center",organise:"organize",realise:"realize",travelling:"traveling",programme:"program",cheque:"check",grey:"gray",mum:"mom",flat:"apartment",lift:"elevator",holiday:"vacation",biscuit:"cookie",football:"soccer",autumn:"fall"};
+   if(UK2US[bare])return UK2US[bare];
+   return bare;
+ }).join(" ").replace(/\s+/g," ").trim();
+ return s;
+}
+function peTypedMatch(input,expected,alternatives){
+ var got=peNormalizeTyped(input);if(!got)return false;
+ var cands=[expected].concat(alternatives||[]);
+ return cands.some(function(c){return peNormalizeTyped(c)===got;});
+}
+/* MCQ correctness incl. linguistically valid alternatives (q.accept). */
+function peCorrect(q,picked){
+ if(!q||picked==null||picked<0)return false;
+ var acc=(q.accept&&q.accept.length)?q.accept:[q.a];
+ return acc.indexOf(picked)>=0;
+}
+window.peNormalizeTyped=peNormalizeTyped;window.peTypedMatch=peTypedMatch;window.peCorrect=peCorrect;
 function selOpt(btn){var q=btn.closest(".q");q.querySelectorAll(".opt").forEach(function(o){o.classList.remove("sel");});btn.classList.add("sel");}
 function checkMCQ(id){
   var q=document.getElementById(id);var sel=q.querySelector(".opt.sel");var fb=q.querySelector(".feedback");
   if(!sel){fb.className="feedback show bad";fb.textContent="Choose an answer first, then press Check.";return false;}
   var ans=parseInt(q.getAttribute("data-answer"),10);var picked=parseInt(sel.getAttribute("data-i"),10);
-  q.querySelectorAll(".opt").forEach(function(o,i){o.classList.remove("right","wrong");if(i===ans)o.classList.add("right");else if(i===picked)o.classList.add("wrong");});
+  var acc=(q.getAttribute("data-accept")||String(ans)).split(",").map(function(x){return parseInt(x,10);});
+  q.querySelectorAll(".opt").forEach(function(o,i){o.classList.remove("right","wrong");if(acc.indexOf(i)>=0)o.classList.add("right");else if(i===picked)o.classList.add("wrong");});
   var why=q.querySelector(".why");if(why)why.style.display="block";var tr=q.querySelector(".transcript");if(tr)tr.style.display="block";
-  if(picked===ans){fb.className="feedback show ok";fb.textContent="✅ Correct! Well done.";if(!q.dataset.scored){q.dataset.scored="1";addXP(2);}return true;}
+  if(acc.indexOf(picked)>=0){fb.className="feedback show ok";fb.textContent="✅ Correct! Well done.";if(!q.dataset.scored){q.dataset.scored="1";addXP(2);}return true;}
   fb.className="feedback show bad";fb.textContent="❌ Not correct. The right answer is highlighted in green.";return false;
 }
 function mcqSetHTML(list){return list.map(mcqHTML).join("");}
 /* text analysis helpers */
-function wordsOf(t){return (t.toLowerCase().match(/[a-z']+/g)||[]);}
-function similarity(a,b){var A=wordsOf(a),B=wordsOf(b);if(!A.length)return 0;var set={};B.forEach(function(w){set[w]=(set[w]||0)+1;});var hit=0;A.forEach(function(w){if(set[w]>0){hit++;set[w]--;}});return Math.round(hit/A.length*100);}
+function wordsOf(t){return (String(t).toLowerCase().replace(/[\u2018\u2019]/g,"'").match(/[a-z']+/g)||[]);}
+function peNormTokens(t){return peNormalizeTyped(t).split(" ").filter(Boolean);}
+function similarity(a,b){var A=peNormTokens(a),B=peNormTokens(b);if(!A.length)return 0;var set={};B.forEach(function(w){set[w]=(set[w]||0)+1;});var hit=0;A.forEach(function(w){if(set[w]>0){hit++;set[w]--;}});return Math.round(hit/A.length*100);}
 function basicChecks(text){
   var tips=[];var t=text.trim();if(!t)return tips;
   if(!/^[A-Z]/.test(t))tips.push("Start the sentence with a capital letter.");
@@ -444,11 +499,60 @@ function buildShell(){
   var main=document.getElementById("main");main.innerHTML="";
   PAGES.forEach(function(p){var s=document.createElement("section");s.className="page";s.id="page-"+p[0];main.appendChild(s);});
 }
+
+/* ---- Preserve in-progress work across language switches & page changes ----
+   Snapshot inputs, textareas, selects, MCQ selections/feedback and scroll
+   for a page; restore after re-render only where the question text still
+   matches, so a genuinely new question set is never overwritten. */
+var PE_PAGE_STATE={};
+function peSnapshotPage(id){
+ var page=document.getElementById("page-"+id);if(!page||!page.innerHTML)return;
+ var fields=[];
+ page.querySelectorAll("input,textarea,select").forEach(function(el,i){
+   fields.push({id:el.id||"",i:i,value:el.value,checked:!!el.checked,type:el.type||""});});
+ var qs=[];
+ page.querySelectorAll(".q").forEach(function(box){
+   var sel=box.querySelector(".opt.sel"),fb=box.querySelector(".feedback");
+   var qt=box.querySelector(".qtext");
+   qs.push({text:qt?qt.textContent.trim():"",
+     sel:sel?parseInt(sel.getAttribute("data-i"),10):-1,
+     marks:Array.prototype.map.call(box.querySelectorAll(".opt"),function(o){return o.className;}),
+     fb:fb?fb.textContent:"",fbClass:fb?fb.className:"",
+     scored:box.dataset?box.dataset.scored||"":""});});
+ PE_PAGE_STATE[id]={fields:fields,qs:qs,scroll:window.scrollY||0};
+}
+function peRestorePage(id){
+ var st=PE_PAGE_STATE[id],page=document.getElementById("page-"+id);
+ if(!st||!page)return;
+ var els=page.querySelectorAll("input,textarea,select");
+ st.fields.forEach(function(f){
+   var byId=f.id?document.getElementById(f.id):null;
+   var el=(byId&&page.contains(byId))?byId:els[f.i];
+   if(!el)return;
+   if(f.type==="checkbox"||f.type==="radio")el.checked=f.checked;
+   else if(el.value!==f.value)el.value=f.value;});
+ var boxes=page.querySelectorAll(".q");
+ st.qs.forEach(function(saved,i){
+   var box=boxes[i];if(!box)return;
+   var qt=box.querySelector(".qtext");
+   if(!qt||qt.textContent.trim()!==saved.text)return; /* new set: leave it */
+   var opts=box.querySelectorAll(".opt");
+   opts.forEach(function(o,j){if(saved.marks[j])o.className=saved.marks[j];});
+   if(saved.sel>=0&&opts[saved.sel])opts[saved.sel].classList.add("sel");
+   var fb=box.querySelector(".feedback");
+   if(fb&&saved.fb){fb.textContent=saved.fb;fb.className=saved.fbClass;}
+   if(saved.scored&&box.dataset)box.dataset.scored=saved.scored;
+   if(saved.fb){var why=box.querySelector(".why");if(why)why.style.display="block";
+     var tr=box.querySelector(".transcript");if(tr)tr.style.display="block";}
+ });
+}
+window.peSnapshotPage=peSnapshotPage;window.peRestorePage=peRestorePage;
 function go(id){
+  if(currentPage&&currentPage!==id)peSnapshotPage(currentPage);
   currentPage=id;stopSpeak();
   PAGES.forEach(function(p){document.getElementById("page-"+p[0]).classList.toggle("on",p[0]===id);document.getElementById("nav-"+p[0]).classList.toggle("on",p[0]===id);});
   try{window.scrollTo(0,0);}catch(e){}
-  try{if(RENDER[id])RENDER[id]();}catch(e){var el=document.getElementById("page-"+id);if(el)el.innerHTML="<div class=\"note\">⚠️ حدث خطأ في هذا القسم. <button class=\"btn navy\" onclick=\"location.reload()\">إعادة المحاولة</button></div>";}
+  try{if(RENDER[id])RENDER[id]();peRestorePage(id);}catch(e){var el=document.getElementById("page-"+id);if(el)el.innerHTML="<div class=\"note\">⚠️ حدث خطأ في هذا القسم. <button class=\"btn navy\" onclick=\"location.reload()\">إعادة المحاولة</button></div>";}
 }
 function setLang(l){S.lang=l;save();applyLang();}
 function setAccent(a){S.accent=a;save();document.getElementById("accUS").classList.toggle("on",a==="en-US");document.getElementById("accUK").classList.toggle("on",a==="en-GB");}
@@ -457,7 +561,15 @@ function applyLang(){
   document.getElementById("langAr").classList.toggle("on",S.lang==="ar");
   document.getElementById("langEn").classList.toggle("on",S.lang==="en");
   document.querySelectorAll("[data-ar]").forEach(function(el){el.textContent=S.lang==="ar"?el.getAttribute("data-ar"):el.getAttribute("data-en");});
-  buildShell();go(currentPage);
+  /* Preserve the attempt: snapshot, relabel nav in place (never wipe the
+     shell/sections), re-render only the current page, then restore. */
+  peSnapshotPage(currentPage);
+  PAGES.forEach(function(p){var b=document.getElementById("nav-"+p[0]);
+    if(b)b.textContent=p[1]+" "+L(p[2],p[3]);});
+  var y=window.scrollY||0;
+  try{if(RENDER[currentPage])RENDER[currentPage]();}catch(e){}
+  peRestorePage(currentPage);
+  try{window.scrollTo(0,y);}catch(e){}
 }
 var RENDER={};
 function secHead(ar,en,subAr,subEn){return "<h2 class='sec'>"+L(ar,en)+"</h2><p class='sub'>"+L(subAr,subEn)+"</p>";}
@@ -903,18 +1015,105 @@ RENDER.write=function(){
      '<div id="modelAns" style="display:none" class="note teal"><b>'+L("إجابة نموذجية — قارن أفكارك وجملك بها، ولا تنسخها حرفيًا:","Model answer — compare your ideas and sentences with it; do not copy it word for word:")+'</b><p class="en" dir="ltr" style="white-space:pre-wrap">'+esc(w.model)+"</p></div></div>";
   document.getElementById("page-write").innerHTML=h;
 };
+
+/* ===== Writing assessment (built-in rules, training estimate) =====
+   Separate criteria with evidence. Task relevance CAPS the overall:
+   fluent but off-topic writing can never earn a strong score.
+   Checked: relevance to prompt keywords/required parts, length,
+   sentence completeness, linking/organisation, common grammar errors,
+   vocabulary range, capitalisation/punctuation.
+   NOT checked: true meaning quality, idea depth, every grammar error,
+   spelling beyond a small list — a teacher/AI review is still needed. */
+var PE_STOP={write:1,words:1,word:1,paragraph:1,essay:1,sentence:1,email:1,about:1,your:1,yours:1,with:1,that:1,this:1,what:1,when:1,where:1,which:1,would:1,could:1,should:1,there:1,their:1,have:1,from:1,into:1,than:1,then:1,them:1,they:1,give:1,please:1,least:1,more:1,some:1,people:1,believe:1,extent:1,agree:1,disagree:1,discuss:1,views:1,opinion:1};
+function peContentWords(t){
+ var seen={},out=[];
+ peNormTokens(t).forEach(function(w){
+  var stem=w.replace(/(ing|edly|edly|ed|es|s)$/,"");
+  if(w.length<4||PE_STOP[w]||seen[stem])return;seen[stem]=1;out.push(stem);});
+ return out;
+}
+function peWritingAssess(text,task){
+ task=task||{};var prompt=task.prompt||"",min=task.min||0,cat=task.cat||"";
+ var t=String(text||"");var words=wordsOf(t),n=words.length;
+ var low=" "+peNormalizeTyped(t)+" ";
+ var sentences=t.split(/[.!?]+/).map(function(x){return x.trim();}).filter(Boolean);
+ var paras=t.split(/\n\s*\n/).filter(function(x){return x.trim();});
+ /* relevance: prompt content-word coverage (stemmed) + required parts */
+ var keys=peContentWords(prompt);
+ var hit=keys.filter(function(k){return low.indexOf(" "+k)>=0;});
+ var cover=keys.length?hit.length/keys.length:0;
+ var relevance=Math.round(Math.min(10,cover*14)); /* ~70% coverage = full */
+ var relEv=keys.length?("Task words found: "+(hit.slice(0,8).join(", ")||"none")+" ("+hit.length+"/"+keys.length+")"):"No prompt keywords to check against.";
+ if(/email|letter/i.test(cat+" "+prompt)){
+   var greet=/\b(dear|hi|hello)\b/i.test(t),close=/\b(regards|sincerely|thank|thanks|love|best)\b/i.test(t);
+   relevance=Math.round(relevance*0.7+(greet?1.5:0)+(close?1.5:0));
+   relEv+=" Greeting: "+(greet?"yes":"missing")+". Closing/thanks: "+(close?"yes":"missing")+".";
+ }
+ if(min&&n<min*0.5)relevance=Math.min(relevance,4);
+ relevance=Math.max(0,Math.min(10,relevance));
+ /* meaning/completeness: sentences with a verb-like word, length vs target */
+ var verbish=sentences.filter(function(x){return /\b(is|are|was|were|am|be|been|have|has|had|do|does|did|can|could|will|would|should|go|goes|went|like|likes|want|wants|need|needs|think|feel|live|lives|work|works|study|studies|play|plays|read|reads|write|writes|make|makes|take|takes|get|gets|come|comes|see|sees|know|help|helps|use|uses|learn|learns|visit|visited|spend|spends|enjoy|enjoys)\b/i.test(x)||/\b\w+(ed|ing)\b/i.test(x);}).length;
+ var lenRatio=min?Math.min(1,n/min):Math.min(1,n/60);
+ var meaning=Math.round(Math.min(10,(sentences.length?verbish/sentences.length:0)*6+lenRatio*4));
+ var meanEv=n+" words"+(min?" (target "+min+"+)":"")+"; "+verbish+"/"+sentences.length+" sentences look complete.";
+ /* organisation */
+ var linkers=["because","however","first","second","finally","for example","in conclusion","also","but","so","although","therefore","moreover","on the other hand","in my opinion"]
+   .filter(function(c){return low.indexOf(" "+c+" ")>=0||low.indexOf(" "+c+",")>=0;});
+ var org=n<=25?(sentences.length>=1?7:3):Math.round(Math.min(10,3+linkers.length*1.6+(paras.length>1?2:0)));
+ var orgEv="Linking words: "+(linkers.join(", ")||"none")+". Paragraphs: "+Math.max(1,paras.length)+".";
+ /* grammar accuracy: common-error rules only */
+ var tips=basicChecks(t).filter(function(x){return !/capital|punctuation|double spaces/i.test(x);});
+ var grammar=Math.max(0,Math.round(10-tips.length*2-(n&&n<8?3:0)));
+ var gramEv=tips.length?tips.join(" "):"No common errors from our rule list were found (not a full grammar check).";
+ /* vocabulary range */
+ var uniq={};words.forEach(function(w){uniq[w.toLowerCase()]=1;});
+ var uniqN=Object.keys(uniq).length,ratio=n?uniqN/n:0;
+ var longWords=words.filter(function(w){return w.length>=7;}).length;
+ var vocab=n?Math.round(Math.min(10,ratio*8+Math.min(2,longWords/8))):0;
+ var vocEv=uniqN+" different words of "+n+"; "+longWords+" longer (7+ letter) words.";
+ /* punctuation & capitalisation */
+ var punctTips=basicChecks(t).filter(function(x){return /capital|punctuation|double spaces/i.test(x);});
+ var sentCap=sentences.filter(function(x){return /^[A-Z]/.test(x);}).length;
+ var punct=n?Math.max(0,Math.round(10-punctTips.length*2.5-(sentences.length&&sentCap<sentences.length?2:0))):0;
+ var punctEv=(punctTips.join(" ")||"Capitalisation and end punctuation look fine.")+" "+sentCap+"/"+sentences.length+" sentences start with a capital.";
+ var criteria=[
+  {id:"relevance",ar:"الصلة بالمهمة",en:"Task relevance",score:relevance,evidence:relEv},
+  {id:"meaning",ar:"المعنى والاكتمال",en:"Meaning & completeness",score:meaning,evidence:meanEv},
+  {id:"organization",ar:"التنظيم والترابط",en:"Organisation",score:org,evidence:orgEv},
+  {id:"grammar",ar:"دقة القواعد",en:"Grammar accuracy",score:grammar,evidence:gramEv},
+  {id:"vocabulary",ar:"المفردات",en:"Vocabulary",score:vocab,evidence:vocEv},
+  {id:"punctuation",ar:"الترقيم والحروف الكبيرة",en:"Punctuation & capitals",score:punct,evidence:punctEv}
+ ];
+ var overall=Math.round((relevance*3+meaning*2+org+grammar*1.5+vocab+punct*0.5)/9*10)/10;
+ var cap=null;
+ if(relevance<3){cap=4;}else if(relevance<5){cap=6;}else if(relevance<7){cap=7.5;}
+ if(cap!==null&&overall>cap)overall=cap;
+ if(min&&n<min*0.5)overall=Math.min(overall,5);
+ var label=overall>=8&&relevance>=7?"Strong for this training check":
+   overall>=6?"Developing — on task, keep improving":
+   relevance<5?"Off task or too little on-task content — answer the exact prompt first":
+   "Keep practising — see the weakest criterion below";
+ return {criteria:criteria,overall:overall,cap:cap,relevance:relevance,words:n,label:label,
+  checked:"Checked by built-in rules: task relevance, length/completeness, linking & paragraphs, common grammar errors, vocabulary range, capitals/punctuation. Not checked: idea depth, true meaning, all spelling/grammar — teacher review still needed. Training estimate, not an official score."};
+}
+window.peWritingAssess=peWritingAssess;
+function peWritingHTML(r){
+ var h='<div class="note '+(r.overall>=6?"teal":"")+'" style="margin-top:12px;text-align:left" dir="ltr">';
+ h+='<b>'+esc(r.label)+' — '+r.overall+'/10</b> <span class="sub">(training estimate, not an official score'+(r.cap?' · capped at '+r.cap+' by task relevance':'')+')</span>';
+ h+=r.criteria.map(function(c){
+   return '<div class="kv"><span>'+c.en+' <b>'+c.score+'/10</b><br><small>'+esc(c.evidence)+'</small></span></div>'
+     +'<div class="progressbar"><i style="width:'+(c.score*10)+'%"></i></div>';}).join("");
+ h+='<p class="sub">'+esc(r.checked)+'</p></div>';
+ return h;
+}
+window.peWritingHTML=peWritingHTML;
+
 function checkWriting(){
-  var t=document.getElementById("writeText").value;var w=WRITING[writeIdx];var n=wordsOf(t).length;
-  var tips=basicChecks(t);
-  if(n<w.min)tips.unshift("You wrote "+n+" words; the target is "+w.min+"+. Add more ideas and examples.");
-  if(!/\b(because|however|first|second|finally|for example|in conclusion|also)\b/i.test(t)&&n>30)
-    tips.push("Use linking words: because, however, first, finally, for example.");
-  var ok=n>=w.min&&tips.length<=1;
-  document.getElementById("writeFeedback").innerHTML='<div class="note '+(ok?"teal":"")+'" style="margin-top:12px">'+
-    (ok?"🌟 Strong writing! Basic checks found no major problems. Now compare with the model answer."
-       :"💡 <b>Basic-check notes:</b><ul>"+tips.map(function(x){return "<li>"+esc(x)+"</li>";}).join("")+"</ul>")+
-    '<p class="sub">'+L("فحص قواعد مدمج فقط — ليس تصحيحًا كاملًا من معلم أو ذكاء اصطناعي.","Built-in rule checks only — not full teacher or AI correction.")+"</p></div>";
-  if(n>=20)markDone("write-"+writeIdx+"-"+todayStr(),15);
+  var t=document.getElementById("writeText").value;var w=WRITING[writeIdx];
+  var r=peWritingAssess(t,w);
+  document.getElementById("writeFeedback").innerHTML=peWritingHTML(r)+
+    '<p class="sub">'+L("فحص قواعد مدمج فقط — ليس تصحيحًا كاملًا من معلم أو ذكاء اصطناعي، ولا درجة رسمية.","Built-in rule checks only — not full teacher or AI correction, and not an official score.")+'</p>';
+  if(r.words>=20&&r.relevance>=5)markDone("write-"+writeIdx+"-"+todayStr(),15);
 }
 /* ============ VOCABULARY (300 core words) ============ */
 var VOCAB_THEMES=[
@@ -1058,10 +1257,14 @@ RENDER.exams=function(){
   document.getElementById("page-exams").innerHTML=h;
 };
 function checkExamWriting(id,target){
-  var t=document.getElementById(id).value;var n=wordsOf(t).length;var tips=basicChecks(t);
-  document.getElementById(id+"Fb").innerHTML='<div class="note teal en" dir="ltr" style="margin-top:10px;text-align:left">You wrote <b>'+n+"</b> words (practice target "+target+"). "+
-    (tips.length?"💡 "+tips.map(esc).join(" "):"🌟 Basic checks are clean. Review organisation and ideas yourself or with your teacher.")+"</div>";
-  markDone("exam-write-"+todayStr(),15);
+  var el=document.getElementById(id);var t=el.value;
+  var card=el.closest?el.closest(".card"):null;
+  var promptEl=card?card.querySelector("p.en"):null;
+  var prompt=promptEl?promptEl.textContent:"";
+  var r=window.peWritingAssess?peWritingAssess(t,{prompt:prompt,min:target,cat:"Essay"}):null;
+  document.getElementById(id+"Fb").innerHTML=r?peWritingHTML(r)
+    :'<div class="note en" dir="ltr" style="text-align:left">Words: '+wordsOf(t).length+" / "+target+"</div>";
+  if(r&&r.relevance>=5&&r.words>=target*0.6)markDone("exam-write-"+todayStr(),15);
 }
 var mockInt=null;
 function startMockTimer(btn){var el=document.getElementById("mockTimer");var left=20*60;clearInterval(mockInt);
@@ -1736,65 +1939,141 @@ RENDER.home=function(){
  document.getElementById("page-home").insertAdjacentHTML("beforeend",h);
 };
 
-/* ---- Placement: 30 randomized questions from the bank ---- */
+/* ---- Placement: 30 questions sampled from the audited bank ----
+   Preliminary training estimate only. It samples grammar, vocabulary,
+   reading and listening; it does NOT directly measure writing or
+   speaking, and it is not a CEFR certificate. Item levels are teacher
+   estimates against CEFR descriptors until calibrated on real learners
+   with known levels. The attempt is autosaved on this device and
+   survives language switches and page changes until "New questions". */
 var PLACEMENT_SET=[];
-RENDER.placement=function(){
- placementAnswers={};
- PLACEMENT_SET=samplePlacement();
+var placementChecked={};
+var PE_PL_KEY="pePlacementAttempt_v1";
+var PE_CEFR_CANDO={
+ A1:"Can understand and use familiar everyday expressions and very basic phrases.",
+ A2:"Can communicate in simple routine tasks and describe their background in simple terms.",
+ B1:"Can deal with most travel situations and describe experiences, plans and opinions briefly.",
+ B2:"Can interact fluently with native speakers and produce clear, detailed text on many subjects.",
+ C1:"Can use language flexibly for social, academic and professional purposes.",
+ C2:"Can understand virtually everything heard or read and express finer shades of meaning precisely."};
+function pePlacementSave(){
+ try{localStorage.setItem(PE_PL_KEY,JSON.stringify({
+  set:PLACEMENT_SET,answers:placementAnswers,checked:placementChecked,
+  savedAt:Date.now()}));}catch(e){}
+}
+function pePlacementRestore(){
+ if(PLACEMENT_SET.length===30)return true;
+ try{
+  var raw=JSON.parse(localStorage.getItem(PE_PL_KEY)||"null");
+  if(raw&&Array.isArray(raw.set)&&raw.set.length===30){
+   PLACEMENT_SET=raw.set;placementAnswers=raw.answers||{};
+   placementChecked=raw.checked||{};return true;
+  }
+ }catch(e){}
+ return false;
+}
+function pePlacementNew(){
+ PLACEMENT_SET=samplePlacement();placementAnswers={};placementChecked={};
+ pePlacementSave();
+}
+window.pePlacementSelect=function(i,j){
+ placementAnswers[i]=j;pePlacementSave();updatePlCount();
+};
+RENDER.placement=function(forceNew){
+ if(forceNew===true||!pePlacementRestore())pePlacementNew();
+ var answered=Object.keys(placementChecked).length;
  var h='<div dir="ltr" style="text-align:left">'+secHead("🎯 Placement Test","🎯 Placement Test",
-  "30 randomized questions from a bank of "+CONTENT_COUNTS.placementBank+" (grammar, vocabulary, reading, listening), ordered easy to hard. Every attempt is different. Choose an answer and press Check beside each question.",
-  "30 randomized questions from a bank of "+CONTENT_COUNTS.placementBank+" (grammar, vocabulary, reading, listening), ordered easy to hard. Every attempt is different. Choose an answer and press Check beside each question.");
+  "30 questions sampled from an audited bank of "+CONTENT_COUNTS.placementBank+" (grammar, vocabulary, reading, listening), ordered easy to hard. Choose an answer and press Check beside each question. Your attempt is autosaved on this device — switching language will not restart it.",
+  "30 questions sampled from an audited bank of "+CONTENT_COUNTS.placementBank+" (grammar, vocabulary, reading, listening), ordered easy to hard. Choose an answer and press Check beside each question. Your attempt is autosaved on this device — switching language will not restart it.");
+ h+='<div class="note teal" style="text-align:left">📌 <b>Preliminary estimate, not a certificate.</b> '
+   +'This test samples grammar, vocabulary, reading and listening only — it does not directly measure your writing or speaking, so practise those sections for a fuller picture. '
+   +'Levels are teacher estimates against CEFR can-do descriptors and still need calibration on real learners with known levels; treat the result as a starting point for your plan, not an official CEFR result.</div>';
+ if(answered>0)h+='<div class="note" style="text-align:left">💾 Attempt restored: '+answered+' of 30 checked. Continue where you left off, or press “New questions” to restart.</div>';
  h+='<div class="progressbar"><i id="plBar" style="width:0%"></i></div><p class="sub" id="plCount"></p>';
  h+=PLACEMENT_SET.map(function(q,i){
    var letters=["A","B","C","D"];
    var s='<div class="q" id="pl'+i+'" data-answer="'+q.a+'"><div class="qhead"><div class="qtext"><span class="tag">'+(i+1)+"/30 · "+q.skill+'</span><div class="en" dir="ltr" style="margin-top:6px">'+esc(q.q)+'</div></div><button class="checkbtn" onclick="checkPlacement('+i+')">✓ Check</button></div>';
    if(q.audio)s+='<div class="btnrow"><button class="speakbtn" '+sayAttr(q.audio,0.9)+'>🔊 Play audio</button></div><div class="transcript en" dir="ltr" style="display:none;margin-top:8px;font-weight:600;text-align:left">📝 Transcript: '+esc(q.audio)+'</div>';
-   s+='<div class="opts" dir="ltr">'+q.o.map(function(opt,j){return '<button class="opt en" data-i="'+j+'" onclick="selOpt(this)"><span class="badge">'+letters[j]+'</span><span>'+esc(opt)+'</span></button>';}).join("")+'</div><div class="feedback"></div>';
+   s+='<div class="opts" dir="ltr">'+q.o.map(function(opt,j){return '<button class="opt en" data-i="'+j+'" onclick="selOpt(this);pePlacementSelect('+i+','+j+')"><span class="badge">'+letters[j]+'</span><span>'+esc(opt)+'</span></button>';}).join("")+'</div><div class="feedback"></div>';
    if(q.why)s+='<div class="why en" dir="ltr" style="display:none;margin-top:8px;font-weight:600;text-align:left">'+esc(q.why)+'</div>';
    return s+'</div>';
  }).join("");
- h+='<div class="btnrow"><button class="btn gold" style="font-size:1.2rem" onclick="finishPlacement()">🏁 Calculate my level</button>'+
-    '<button class="btn ghost" onclick="RENDER.placement()">🔄 New questions</button></div><div id="plResult"></div></div>';
- document.getElementById("page-placement").innerHTML=h;updatePlCount();
-};
-updatePlCount=function(){var n=Object.keys(placementAnswers).length;var c=document.getElementById("plCount");if(c)c.textContent="Answered "+n+" of 30 questions";var b=document.getElementById("plBar");if(b)b.style.width=Math.round(n/30*100)+"%";};
-checkPlacement=function(i){
- var q=document.getElementById("pl"+i);var sel=q.querySelector(".opt.sel");var fb=q.querySelector(".feedback");
- if(!sel){fb.className="feedback show bad";fb.textContent="Choose an answer first.";return;}
- var picked=parseInt(sel.getAttribute("data-i"),10);placementAnswers[i]=picked;
- q.querySelectorAll(".opt").forEach(function(o,j){o.classList.remove("right","wrong");if(j===PLACEMENT_SET[i].a)o.classList.add("right");else if(j===picked)o.classList.add("wrong");});
- var why=q.querySelector(".why");if(why)why.style.display="block";var tr=q.querySelector(".transcript");if(tr)tr.style.display="block";
- fb.className="feedback show "+(picked===PLACEMENT_SET[i].a?"ok":"bad");
- fb.textContent=picked===PLACEMENT_SET[i].a?"✅ Correct!":"❌ The correct answer is in green.";
+ h+='<div class="btnrow"><button class="btn gold" style="font-size:1.2rem" onclick="finishPlacement()">🏁 Calculate my preliminary level</button>'
+    +'<button class="btn ghost" onclick="RENDER.placement(true)">🔄 New questions</button></div><div id="plResult"></div></div>';
+ document.getElementById("page-placement").innerHTML=h;
+ /* restore selections + checked feedback exactly as left */
+ PLACEMENT_SET.forEach(function(q,i){
+   if(placementAnswers[i]===undefined)return;
+   var box=document.getElementById("pl"+i);if(!box)return;
+   var opts=box.querySelectorAll(".opt");
+   if(opts[placementAnswers[i]])opts[placementAnswers[i]].classList.add("sel");
+   if(placementChecked[i])pePlacementMark(i,false);
+ });
  updatePlCount();
 };
+updatePlCount=function(){var n=Object.keys(placementChecked).length;var c=document.getElementById("plCount");if(c)c.textContent="Checked "+n+" of 30 questions (autosaved on this device)";var b=document.getElementById("plBar");if(b)b.style.width=Math.round(n/30*100)+"%";};
+function pePlacementMark(i,announce){
+ var box=document.getElementById("pl"+i);if(!box)return false;
+ var fb=box.querySelector(".feedback");
+ var picked=placementAnswers[i];
+ if(picked===undefined){if(announce!==false){fb.className="feedback show bad";fb.textContent="Choose an answer first.";}return false;}
+ var q=PLACEMENT_SET[i],ok=peCorrect(q,picked);
+ var acc=(q.accept&&q.accept.length)?q.accept:[q.a];
+ box.querySelectorAll(".opt").forEach(function(o,j){o.classList.remove("right","wrong");if(acc.indexOf(j)>=0)o.classList.add("right");else if(j===picked)o.classList.add("wrong");});
+ var why=box.querySelector(".why");if(why)why.style.display="block";
+ var tr=box.querySelector(".transcript");if(tr)tr.style.display="block";
+ fb.className="feedback show "+(ok?"ok":"bad");
+ fb.textContent=ok?(acc.length>1?"✅ Correct! (More than one answer is correct English here — all are accepted.)":"✅ Correct!")
+   :"❌ The correct answer is in green.";
+ return ok;
+}
+checkPlacement=function(i){
+ var box=document.getElementById("pl"+i);var sel=box?box.querySelector(".opt.sel"):null;
+ if(sel)placementAnswers[i]=parseInt(sel.getAttribute("data-i"),10);
+ if(placementAnswers[i]===undefined){pePlacementMark(i,true);return;}
+ placementChecked[i]=true;pePlacementMark(i,true);pePlacementSave();updatePlCount();
+};
 finishPlacement=function(){
- var n=Object.keys(placementAnswers).length;
- if(n<30){alertBox("There are still "+(30-n)+" unanswered questions. Press Check beside every question first.");return;}
+ var n=Object.keys(placementChecked).length;
+ if(n<30){alertBox("There are still "+(30-n)+" unchecked questions. Press Check beside every question first. Your attempt is autosaved.");return;}
  var score=0,bySkill={};
- PLACEMENT_SET.forEach(function(q,i){bySkill[q.skill]=bySkill[q.skill]||{ok:0,total:0};bySkill[q.skill].total++;if(placementAnswers[i]===q.a){score++;bySkill[q.skill].ok++;}});
+ PLACEMENT_SET.forEach(function(q,i){bySkill[q.skill]=bySkill[q.skill]||{ok:0,total:0};bySkill[q.skill].total++;if(peCorrect(q,placementAnswers[i])){score++;bySkill[q.skill].ok++;}});
  var lv=score<=5?"A1":score<=10?"A2":score<=15?"B1":score<=20?"B2":score<=25?"C1":"C2";
- S.level=lv;S.scores.push({type:"Placement",score:score+"/30",level:lv,date:todayStr()});
+ /* honest range near a boundary: one or two items should not flip a level */
+ var bounds=[5,10,15,20,25],levels=["A1","A2","B1","B2","C1","C2"],range="";
+ bounds.forEach(function(b,i){if(Math.abs(score-b)<=1)range=levels[i]+"–"+levels[i+1];});
+ S.level=lv;S.levelEstimate={level:lv,range:range||lv,score:score,of:30,
+   basis:"grammar/vocabulary/reading/listening only; writing and speaking not directly measured",
+   preliminary:true,date:todayStr()};
+ S.scores.push({type:"Placement (preliminary)",score:score+"/30",level:range||lv,date:todayStr()});
  markDone("placement",30);save();
  var info=LEVEL_INFO[lv];
  var rows=Object.keys(bySkill).map(function(k){var s=bySkill[k];var pct=Math.round(s.ok/s.total*100);
    return '<div class="kv"><span>'+k+'</span><span>'+s.ok+"/"+s.total+" ("+pct+'%)</span></div><div class="progressbar"><i style="width:'+pct+'%"></i></div>';}).join("");
- var weak=Object.keys(bySkill).sort(function(a,b){return bySkill[a].ok/bySkill[a].total-bySkill[b].ok/bySkill[b].total;})[0];
- var h='<div dir="ltr" style="text-align:left"><div class="card" style="text-align:center;border-color:var(--gold);border-width:3px"><div class="tag gold">Your result</div>'+
-  '<div class="levelbig en">'+lv+'</div><h3>'+info[1]+" — "+score+"/30</h3><p>"+info[3]+"</p>"+
-  '<p><b>Your weakest skill: '+weak+"</b></p></div>";
- h+='<div class="card"><h3>Skill breakdown</h3>'+rows+"</div>";
- h+='<div class="card"><div class="btnrow"><button class="btn gold" onclick="go(\'daily\')">📅 Start today\'s plan</button>'+
-  '<button class="btn navy" onclick="downloadResult(\''+lv+"',"+score+')">⬇️ Save result as file</button>'+
-  '<button class="btn ghost" onclick="RENDER.placement()">🔄 Retake with new questions</button></div></div></div>';
+ var ranked=Object.keys(bySkill).filter(function(k){return bySkill[k].total>=3;})
+   .sort(function(a,b){return bySkill[a].ok/bySkill[a].total-bySkill[b].ok/bySkill[b].total;});
+ var weakNote;
+ if(!ranked.length)weakNote="Not enough questions per skill in this attempt to name a weakest skill honestly.";
+ else if(ranked.length>1&&bySkill[ranked[0]].ok/bySkill[ranked[0]].total===bySkill[ranked[ranked.length-1]].ok/bySkill[ranked[ranked.length-1]].total)
+   weakNote="All sampled skills scored the same in this attempt — no weakest skill can be named from this data.";
+ else weakNote="Lowest sampled skill in this attempt: <b>"+ranked[0]+"</b> ("+bySkill[ranked[0]].ok+"/"+bySkill[ranked[0]].total+"). One short test is weak evidence — confirm it in daily practice before calling it a weakness.";
+ var h='<div dir="ltr" style="text-align:left"><div class="card" style="text-align:center;border-color:var(--gold);border-width:3px"><div class="tag gold">Preliminary estimate — not an official CEFR result</div>'
+  +'<div class="levelbig en">'+(range||lv)+'</div><h3>'+info[1]+" — "+score+"/30</h3>"
+  +'<p><b>CEFR can-do at '+lv+':</b> '+PE_CEFR_CANDO[lv]+'</p><p>'+info[3]+'</p>'
+  +'<p class="sub">Based on grammar, vocabulary, reading and listening only. Writing and speaking were not directly measured here. '
+  +(range?"Your score is near a level boundary, so we show a range ("+range+") instead of pretending one item decides your level. ":"")
+  +'Item levels still need calibration on real learners with known levels.</p></div>';
+ h+='<div class="card"><h3>Skill breakdown (this attempt)</h3>'+rows+'<p>'+weakNote+'</p></div>';
+ h+='<div class="card"><div class="btnrow"><button class="btn gold" onclick="go(\'daily\')">📅 Start today\'s plan</button>'
+  +'<button class="btn navy" onclick="downloadResult(\''+lv+"',"+score+')">⬇️ Save result as file</button>'
+  +'<button class="btn ghost" onclick="RENDER.placement(true)">🔄 Retake with new questions</button></div></div></div>';
  document.getElementById("plResult").innerHTML=h;
  document.getElementById("plResult").scrollIntoView({behavior:"smooth"});
 };
 downloadResult=function(lv,score){
- var txt="Perfect English with Mr. Amr Azzam\nPlacement Test Result\nLevel: "+lv+" ("+LEVEL_INFO[lv][1]+")\nScore: "+score+"/30\nDate: "+new Date().toLocaleDateString()+"\nPrepared by Mr. Amr Azzam — 056 450 150 5";
+ var txt="Perfect English with Mr. Amr Azzam\nPlacement Test — Preliminary Estimate (not an official CEFR result)\nLevel estimate: "+lv+" ("+LEVEL_INFO[lv][1]+")\nScore: "+score+"/30\nBasis: grammar, vocabulary, reading and listening only; writing and speaking not directly measured.\nCEFR can-do: "+PE_CEFR_CANDO[lv]+"\nDate: "+new Date().toLocaleDateString()+"\nPrepared by Mr. Amr Azzam — 056 450 150 5";
  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/plain"}));a.download="placement-result-"+lv+".txt";a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
 };
-
 /* ---- Daily plan: rotates through the expanded banks, no repeats day to day ---- */
 RENDER.daily=function(){
  var lv=S.level||"A2";
@@ -3430,8 +3709,8 @@ RENDER.home=function(){
 };
 /* ---------- Placement: visual guide before, ladder in the result ---------- */
 var _origPlacementViz=RENDER.placement;
-RENDER.placement=function(){
- _origPlacementViz();
+RENDER.placement=function(forceNew){
+ _origPlacementViz(forceNew);
  prependViz("placement",
   vizCard("🗺️ دليل الاختبار البصري","🗺️ Visual test guide",
    stepsHTML([
@@ -3454,7 +3733,7 @@ finishPlacement=function(){
  var box=document.getElementById("plResult");
  if(box&&box.innerHTML.trim()){
    box.insertAdjacentHTML("beforeend",
-    vizCard("🪜 نتيجتك على سلّم المستويات","🪜 Your result on the level ladder",cefrLadderHTML(S.level||""))+
+    vizCard("🪜 تقديرك الأولي على سلّم المستويات","🪜 Your preliminary estimate on the level ladder",cefrLadderHTML(S.level||""))+
     vizCard("🧠 خطوتك الجاية — خريطة ذهنية","🧠 Your next step — mind map",
      mindMapHTML("Level "+(S.level||""),[
       {t:"Daily plan",items:["10 minutes a day","4 short tasks"]},
@@ -4841,7 +5120,10 @@ var _origCheckPlacement=checkPlacement;
 checkPlacement=function(i){
  _origCheckPlacement(i);
  try{
-  if(placementAnswers[i]!==PLACEMENT_SET[i].a){
+  window._plCounted=window._plCounted||{};
+  var _k=PLACEMENT_SET[i].q+"|"+placementAnswers[i];
+  if(!peCorrect(PLACEMENT_SET[i],placementAnswers[i])&&!window._plCounted[_k]){
+   window._plCounted[_k]=1;
    S.mistakes.placement=(S.mistakes.placement||0)+1;
    srsAdd(PLACEMENT_SET[i].q,"placement",PLACEMENT_SET[i].o[PLACEMENT_SET[i].a]);
   }
@@ -4928,8 +5210,8 @@ window._srsShowReset=function(){_srsShow=false;};
 /* ---------- Privacy page (Arabic + English) ---------- */
 RENDER.privacy=function(){
  var h=secHead("🔒 الخصوصية وشروط الاستخدام","🔒 Privacy & Terms",
-  "باختصار صادق: لا حسابات، ولا مزامنة سحابية، ولا ذكاء اصطناعي حقيقي داخل التطبيق — هذه تحتاج خادمًا ولا ندّعيها.",
-  "Honestly: no accounts, no cloud sync and no real AI inside the app — those need a server and we do not claim them.");
+  (window.peCloudStatus?peCloudStatus().ar:"مُجهَّزة — غير مفعّلة بعد: تقدمك محفوظ على هذا الجهاز فقط.")+" لا إعلانات ولا تتبّع داخل التطبيق.",
+  (window.peCloudStatus?peCloudStatus().en:"Prepared — not activated yet: your progress is saved on this device only.")+" No ads and no tracking inside the app.");
  function card(arT,enT,ar,en){return '<div class="card"><h3>'+L(arT,enT)+'</h3><p>'+L(ar,en)+'</p></div>';}
  h+=card("📱 بياناتك على جهازك","📱 Your data stays on your device",
   "افتراضيًا مستواك ونقاطك وملفات الطلاب وقائمة المراجعة محفوظة في متصفح هذا الجهاز (localStorage) ولا تُرسل إلى خادم. إذا فعّل المعلم الحساب السحابي وسجّلت دخولك، يُحفظ تقدمك في Supabase للمزامنة بين أجهزتك ويراه معلم فصلك في لوحته. استخدم «تصدير التقدم» لحفظ نسخة JSON احتياطية دائمًا.",
@@ -4940,12 +5222,15 @@ RENDER.privacy=function(){
  h+=card("🔊 الصوت","🔊 Audio",
   "الصوت الأمريكي مسجّل ومستضاف مع نسخة الويب. الصوت البريطاني المستضاف (en-GB) يغطي الشادوينج بكل المستويات وأعاصير اللسان وممتحن IELTS وقصص القراءة؛ خارج هذه الأقسام يُستخدم صوت جهازك إن وُجد، وسنسمّيه كما هو. بعض المتصفحات قد تستخدم خدمة نطق عبر الإنترنت عند غياب صوت إنجليزي على الجهاز.",
   "American audio is pre-recorded and hosted with the web version. Hosted British audio (en-GB) covers shadowing at all levels, tongue twisters, the IELTS examiner and reading stories; elsewhere your device voice is used where available, and we label it as such. Some browsers may use an online speech service if no English voice is installed.");
- h+=card("👤 لا حسابات ولا تتبّع","👤 No accounts, no tracking",
-  "لا تسجيل دخول، لا كلمة مرور، لا إعلانات، ولا تحليلات استخدام داخل التطبيق. ملفات الطلاب المحلية أسماء على الجهاز فقط وليست حسابات، ولا تحميها كلمة مرور — أي شخص يمسك الجهاز يستطيع فتحها.",
-  "No sign-in, no password, no ads and no usage analytics inside the app. Local student profiles are names on the device only, not accounts, and are not password-protected — anyone holding the device can open them.");
+ h+=card("👤 الحسابات والتتبّع","👤 Accounts and tracking",
+  "لا إعلانات ولا تحليلات استخدام داخل التطبيق. ملفات الطلاب المحلية أسماء على الجهاز فقط وليست حسابات، ولا تحميها كلمة مرور — أي شخص يمسك الجهاز يستطيع فتحها. الحساب السحابي (عند تفعيله من المعلم) دخوله برابط إيميل بلا كلمة مرور، ويرى معلم فصلك تقدمك في لوحته.",
+  "No ads and no usage analytics inside the app. Local student profiles are names on the device only, not accounts, and are not password-protected — anyone holding the device can open them. The cloud account (once the teacher activates it) uses an email sign-in link, no password, and your class teacher can see your progress in their dashboard.");
  h+=card("🎓 حدود التقييم","🎓 Assessment limits",
   "اختبار تحديد المستوى وتقدير IELTS Band وملاحظات النطق والمحادثة قواعد مدمجة تقريبية للإرشاد والتدريب، وليست شهادة مستوى ولا نتيجة رسمية. النتيجة الرسمية من جهة الامتحان المعتمدة فقط.",
   "The placement level, IELTS band estimate, pronunciation and conversation feedback are built-in approximate rules for guidance and practice — not a certificate or an official result. Official results come only from the accredited exam body.");
+ h+=card("🌐 خدمات خارجية قد يمر بها النص أو الصوت","🌐 External services your text or voice may pass through",
+  "بصراحة كاملة: (١) التعرف على الكلام في متصفحك قد يرسل صوتك لخدمة المتصفح نفسه (مثل خدمة Chrome) لتحويله لنص — التطبيق لا يخزّن صوتك. (٢) عند غياب صوت إنجليزي على جهازك أو الصوت المستضاف، قد يُرسل النص المطلوب نطقه إلى خدمة نطق خارجية (Google Translate TTS أو Youdao) لتشغيله. (٣) الصوت المستضاف يُجلب من موقع التطبيق على GitHub Pages. (٤) محرك الذكاء في الاستوديو لا يعمل إلا إذا فعّله المعلم بخادم، وحينها تُرسل كتابتك/إجابتك لذلك الخادم للتقييم. (٥) المشاركة عبر واتساب تحدث فقط عندما تضغط زرها. غير ذلك، تقدمك على جهازك (أو Supabase بعد تفعيل المزامنة وتسجيلك).",
+  "In full: (1) your browser's speech recognition may send your voice to the browser vendor's own service (e.g. Chrome's) to transcribe it — the app does not store your voice. (2) If no English device/hosted voice is available, the text to be spoken may be sent to an external text-to-speech service (Google Translate TTS or Youdao) to play it. (3) Hosted audio is fetched from the app site on GitHub Pages. (4) The studio AI engine runs only if the teacher activates a server; then your writing/answer is sent to that server for assessment. (5) WhatsApp sharing happens only when you tap its button. Otherwise your progress stays on this device (or in Supabase after sync is activated and you sign in).");
  h+=card("💬 التواصل","💬 Contact",
   "للاستفسار أو الاشتراك أو إرسال تقرير المعلم: واتساب أو اتصال على 056 450 150 5 — Mr. Amr Azzam، AI in Education Academy. لا ترسل كلمات مرور أو بيانات بنكية عبر التطبيق؛ لا نطلبها أبدًا.",
   "For questions, enrolment or sending a teacher report: WhatsApp or call 056 450 150 5 — Mr. Amr Azzam, AI in Education Academy. Never send passwords or bank details through the app; we never ask for them.");
@@ -6531,9 +6816,14 @@ window.peStudioWritingRun=function(){
   }).catch(function(){out.innerHTML='<p class="note">⚠️ '+L("تعذر الاتصال بخادم الذكاء — فحص قواعد أساسي فقط، ليس تقييمًا أكاديميًا:","Could not reach AI server — basic rule check only, not academic assessment:")+'</p>'+wrRuleHTML(t);});
   return;
  }
- out.innerHTML=wrRuleHTML(t);
+ out.innerHTML=wrRuleHTML(t,val("wrPrompt"));
 };
-function wrRuleHTML(t){
+function wrRuleHTML(t,prompt){
+ if(window.peWritingAssess){
+  var min=/250/.test(prompt||"")?250:/150/.test(prompt||"")?150:80;
+  var r=peWritingAssess(t,{prompt:prompt||"",min:min,cat:"Essay"});
+  return '<p class="note">🟡 '+L("فحص قواعد مدمج بمعايير منفصلة — مؤشرات تدريبية فقط، لا يكفي لتقييم أكاديمي/IELTS وليس Band موثوقًا.","Built-in rule check with separate criteria — training indicators only, not enough for academic/IELTS assessment and not a reliable band.")+'</p>'+peWritingHTML(r);
+ }
  var words=wordsOf(t),tips=basicChecks(t);
  var connectors=["because","however","therefore","for example","although","finally","first","then","but","so"]
    .filter(function(c){return t.toLowerCase().indexOf(c)>=0;});
@@ -6705,8 +6995,25 @@ function tkState(p){if(!S.toolkit[p])S.toolkit[p]={};return S.toolkit[p];}
 function tkDone(p,xp){var st=tkState(p);if(!st.done){st.done=true;addXP(xp||5);}save();}
 window.tkSpeak=function(p,rate){speak(TK[p].text||TK[p].prompt||TK[p].q,rate||0.95);};
 window.tkQuiz=function(p,i,btn){var c=TK[p],ok=i===c.a;btn.style.background=ok?"#1a9e54":"#d02020";btn.style.color="#fff";var o=document.getElementById("tk-out-"+p);o.innerHTML=(ok?"✅ ":"❌ ")+esc(c.why);if(ok)tkDone(p,5);};
-window.tkDict=function(p){var c=TK[p],v=document.getElementById("tk-in-"+p).value.trim().toLowerCase().replace(/[^a-z ]/g,""),t=c.text.toLowerCase().replace(/[^a-z ]/g,"");var vw=v.split(/\s+/),tw=t.split(/\s+/),hit=0;tw.forEach(function(w){if(vw.indexOf(w)>-1)hit++;});var pc=Math.round(hit/tw.length*100);document.getElementById("tk-out-"+p).innerHTML="🎯 "+pc+"% — "+esc(c.text);if(pc>=80)tkDone(p,8);};
-window.tkAnalyze=function(p){var v=document.getElementById("tk-in-"+p).value.trim(),words=v?v.split(/\s+/).length:0;var link=(v.match(/\b(because|however|therefore|although|firstly|finally|moreover)\b/gi)||[]).length;var fill=(v.match(/\b(um|uh|like|you know)\b/gi)||[]).length;var score=Math.min(100,Math.round(words*0.7+link*8-fill*4));document.getElementById("tk-out-"+p).innerHTML="📊 "+L("الكلمات","Words")+": "+words+" · "+L("روابط","Linkers")+": "+link+" · "+L("حشو","Fillers")+": "+fill+" · "+L("مؤشر تدريبي","Training score")+": "+score+"/100<br><span class='sub'>"+L("تقدير تدريبي بالقواعد، ليس باندًا رسميًا.","Rule-based training estimate, not an official band.")+"</span>";if(words>=30)tkDone(p,10);};
+window.tkDict=function(p){var c=TK[p],v=document.getElementById("tk-in-"+p).value;
+ var pc=window.similarity?similarity(c.text,v):0;
+ document.getElementById("tk-out-"+p).innerHTML="🎯 "+pc+"% — "+L("تطابق كلمات (لا يُرفض الصحيح بسبب حالة الأحرف أو الفواصل أو الاختصارات). النص: ","word match (correct English is not rejected for case, punctuation or contractions). Text: ")+"<b class=\"en\" dir=\"ltr\">"+esc(c.text)+"</b>";
+ if(pc>=80)tkDone(p,5);};
+window.tkAnalyze=function(p){var v=document.getElementById("tk-in-"+p).value.trim();
+ var out=document.getElementById("tk-out-"+p);
+ if(p==="write"&&window.peWritingAssess){
+   var r=peWritingAssess(v,{prompt:TK[p].prompt,min:80,cat:"Essay"});
+   out.innerHTML=peWritingHTML(r);if(r.relevance>=5&&r.words>=40)tkDone(p,5);return;}
+ var words=v?v.split(/\s+/).length:0;
+ var link=(v.match(/\b(because|however|therefore|although|firstly|finally|moreover)\b/gi)||[]).length;
+ var fill=(v.match(/\b(um|uh|like|you know)\b/gi)||[]).length;
+ var rel=window.peWritingAssess?peWritingAssess(v,{prompt:TK[p].prompt,min:40}).relevance:5;
+ var score=Math.min(100,Math.round(words*0.7+link*8-fill*4));
+ if(rel<3)score=Math.min(score,40);else if(rel<5)score=Math.min(score,60);
+ out.innerHTML="📊 "+L("مؤشر تدريبي","Training indicator")+": <b>"+score+"/100</b> · "+words+" "+L("كلمة","words")+" · "+link+" "+L("روابط","linkers")
+  +(rel<5?" · ⚠️ "+L("الصلة بالموضوع ضعيفة، فالدرجة محدودة مهما طال النص.","Weak relevance to the topic, so the score is capped however long the text is."):"")
+  +" · "+L("تقدير تدريبي فقط، ليس درجة رسمية.","Training estimate only, not an official score.");
+ if(score>=60)tkDone(p,5);};
 window.tkCorrect=function(p){var v=document.getElementById("tk-in-"+p).value;var fixes=[[/\bI is\b/gi,"I am"],[/\bhe go\b/gi,"he goes"],[/\bshe go\b/gi,"she goes"],[/\bmore better\b/gi,"better"],[/\bdiscuss about\b/gi,"discuss"],[/\bI am agree\b/gi,"I agree"]];var out=v,n=0;fixes.forEach(function(f){out=out.replace(f[0],function(){n++;return f[1];});});document.getElementById("tk-out-"+p).innerHTML=(n?"✏️ "+n+" "+L("تصحيح","fix(es)")+": <b>"+esc(out)+"</b>":"✅ "+L("لا أخطاء شائعة ظاهرة. أضف سببًا ومثالًا لتقوية الإجابة.","No common errors spotted. Add a reason and an example to strengthen it."));if(v.trim().split(/\s+/).length>=8)tkDone(p,8);};
 window.tkMic=function(p,btn){listen(btn,function(t){document.getElementById("tk-in-"+p).value=t;},document.getElementById("tk-out-"+p));};
 window.tkFlash=function(p,i,btn){var c=TK[p].cards[i];btn.innerHTML="<b>"+esc(c[1])+"</b>";speak(c[1],0.9);tkDone(p,3);};
@@ -7198,13 +7505,28 @@ function loadParentReport(token){
   body:JSON.stringify({p_token:token})}).then(function(rows){
    cloud.parentReport=(rows&&rows[0])||null;return cloud.parentReport;});}
 
+/* ---------- ONE sync status, used on Home, Account and Privacy ----------
+   Prepared in code is not the same as activated for students. */
+window.peCloudStatus=function(){
+ if(!configured())return {state:"not-activated",
+  ar:"مُجهَّزة — غير مفعّلة بعد: تقدمك محفوظ على هذا الجهاز فقط.",
+  en:"Prepared — not activated yet: your progress is saved on this device only."};
+ if(!cloud.user)return {state:"configured-signed-out",
+  ar:"السحابة مُعدّة من المعلم — سجّل دخولك برابط الإيميل لبدء المزامنة.",
+  en:"Cloud is set up by the teacher — sign in by email link to start syncing."};
+ return {state:"signed-in",
+  ar:"مسجل الدخول والمزامنة مفعّلة"+(cloud.lastSync?" · آخر مزامنة "+cloud.lastSync:"")+".",
+  en:"Signed in — sync is active"+(cloud.lastSync?" · last sync "+cloud.lastSync:"")+"."};
+};
+
 /* ---------- page ---------- */
 PAGES.push(["cloud","☁️","الحساب والمزامنة","Account & Sync"]);
 RENDER.cloud=function(){
  var c=cfg(),s=summary(S),p=hashParams();
+ var _st=window.peCloudStatus();
  var h=secHead("☁️ الحساب والمزامنة السحابية","☁️ Account & Cloud Sync",
-  "حساب لكل طالب ومزامنة بين آيفون وأندرويد والكمبيوتر، ولوحة للمعلم وتقرير لولي الأمر.",
-  "One account per student, sync across iPhone, Android and computer, a teacher dashboard and a parent report.");
+  _st.ar+" حساب لكل طالب ومزامنة بين الأجهزة ولوحة للمعلم وتقرير لولي الأمر عند التفعيل.",
+  _st.en+" One account per student, cross-device sync, teacher dashboard and parent report once activated.");
  h+='<div id="cloudMsg" class="note" style="display:'+(cloud.msg?"block":"none")+'">'+esc(cloud.msg)+"</div>";
  if(p.parent){
    h+='<div class="card" style="border:3px solid var(--gold)"><h3>👨‍👩‍👧 '+L("تقرير ولي الأمر","Parent report")+"</h3>";
@@ -7228,7 +7550,7 @@ RENDER.cloud=function(){
    h+="</div>";
  }
  if(!configured()){
-   h+='<div class="card" style="border:3px solid #D02020"><h3>🟡 '+L("السحابة غير مفعّلة بعد","Cloud not live yet")+"</h3>"
+   h+='<div class="card" style="border:3px solid #D02020"><h3>🟡 '+L("مُجهَّزة — غير مفعّلة بعد","Prepared — not activated yet")+"</h3>"
     +'<p class="sub">'+L("التقدم محفوظ الآن على هذا الجهاز فقط. التفعيل خطوة واحدة للمعلم: إنشاء مشروع Supabase مجاني، تشغيل ملف schema.sql، ثم لصق رابط المشروع والمفتاح العام هنا. الدليل العربي الكامل في مجلد cloud-accounts.",
       "Progress is currently saved on this device only. Activation is one teacher step: create a free Supabase project, run schema.sql, then paste the project URL and publishable key here. Full Arabic guide in the cloud-accounts folder.")+"</p></div>";
  }
@@ -7327,8 +7649,7 @@ RENDER.home=function(){_homeCloud();var el=document.getElementById("page-home");
  el.insertAdjacentHTML("afterbegin",
   '<button class="tile" id="cloud-tile" style="background:linear-gradient(140deg,#0B2455,#17A9B8);width:100%;margin-bottom:14px" onclick="go(\'cloud\')">'
   +'<span class="ic">☁️</span><h3>'+L("الحساب والمزامنة","Account & Sync")+"</h3><p>"
-  +L("سجّل برابط الإيميل وزامن تقدمك بين أجهزتك، مع لوحة معلم وتقرير ولي أمر.",
-      "Sign in by email link and sync progress across devices, with teacher dashboard and parent report.")
+  +L(window.peCloudStatus().ar,window.peCloudStatus().en)
   +"</p></button>");};
 buildShell();
 var _startPage=(location.hash.indexOf("#cloud")===0)?"cloud":currentPage;
@@ -7603,14 +7924,22 @@ function mastery(){
   if(k==="vocab")base=Math.min(85,base+Math.min(40,(S.known||[]).length/3));
   if(k==="speaking"&&S.interview&&S.interview.best)base=Math.max(base,Math.min(90,S.interview.best));
   var pct=Math.max(0,Math.min(100,Math.round(base-mistakes*2)));
-  out[k]={pct:pct,tasks:tasks,mistakes:mistakes,
+  var hasData=tasks>0||mistakes>0||(k==="vocab"&&(S.known||[]).length>0)||(k==="speaking"&&!!(S.interview&&S.interview.best));
+  out[k]={pct:hasData?pct:null,hasData:hasData,tasks:tasks,mistakes:mistakes,
    evidence:tasks+" "+L("مهام","tasks")+(mistakes?" · "+mistakes+" "+L("أخطاء مسجلة","logged mistakes"):"")};
  });
  return out;
 }
 function dueCount(){try{return srsDue().length;}catch(e){return (S.srs||[]).length;}}
+/* Weakest ONLY among skills with real logged data. No data = no weakness
+   claim; the UI must say "no data yet" instead of inventing a weakness. */
 function weakest(m,goal){
- return GOALS[goal].focus.slice().sort(function(a,b){return m[a].pct-m[b].pct;});
+ return GOALS[goal].focus.filter(function(k){return m[k].hasData;})
+  .sort(function(a,b){return m[a].pct-m[b].pct;});
+}
+function focusOrGoal(m,goal){
+ var w=weakest(m,goal);
+ return w.length?w:GOALS[goal].focus.slice();
 }
 function recommendations(){
  var j=jState(),m=mastery(),recs=[],due=dueCount();
@@ -7621,11 +7950,16 @@ function recommendations(){
   ar:"راجع "+due+" بطاقة مستحقة",en:"Review "+due+" due cards",
   whyAr:"المراجعة المستحقة اليوم تثبّت ما تعلمته قبل إضافة جديد.",
   whyEn:"Due review locks in what you learned before adding more."});
- weakest(m,j.goal).slice(0,3).forEach(function(k){
+ var weakData=weakest(m,j.goal);
+ if(!weakData.length)recs.push({page:GOALS[j.goal].page,ic:GOALS[j.goal].ic,
+  ar:"ابدأ درس اليوم لهدفك",en:"Start today's lesson for your goal",
+  whyAr:"لا بيانات مسجلة بعد لتحديد مهارة ضعيفة — لن ندّعي ضعفًا بلا دليل. أكمل نشاطًا واحدًا وستظهر توصيات مبنية على أدائك.",
+  whyEn:"No logged data yet to identify a weak skill — we will not claim a weakness without evidence. Finish one activity and recommendations will follow your performance."});
+ weakData.slice(0,3).forEach(function(k){
   recs.push({page:SKILLS[k].page,ic:SKILLS[k].ic,
    ar:"طوّر "+SKILLS[k].ar,en:"Build "+SKILLS[k].en,
-   whyAr:"إتقانها التقديري "+m[k].pct+"% وهي من مهارات هدفك الأساسية.",
-   whyEn:"Estimated mastery "+m[k].pct+"% and it is core to your goal."});
+   whyAr:"أدنى مهارة في بياناتك المسجلة ("+m[k].evidence+")، إتقانها التقديري "+m[k].pct+"%.",
+   whyEn:"Lowest skill in your logged data ("+m[k].evidence+"), estimated mastery "+m[k].pct+"%."});
  });
  var topMistake=Object.keys(S.mistakes||{}).sort(function(a,b){return S.mistakes[b]-S.mistakes[a];})[0];
  if(topMistake&&S.mistakes[topMistake]>=3)recs.push({page:"studio",ic:"🎯",
@@ -7635,8 +7969,8 @@ function recommendations(){
  return recs.slice(0,5);
 }
 function adaptiveLevel(){
- var m=mastery(),vals=Object.keys(m).map(function(k){return m[k].pct;});
- var avg=vals.reduce(function(a,b){return a+b;},0)/vals.length;
+ var m=mastery(),vals=Object.keys(m).filter(function(k){return m[k].hasData;}).map(function(k){return m[k].pct;});
+ var avg=vals.length?vals.reduce(function(a,b){return a+b;},0)/vals.length:0;
  var cur=LEVELS2.indexOf(S.level||"A2");
  var recent=(S.scores||[]).slice(-3);
  var msg,delta=0;
@@ -7644,6 +7978,8 @@ function adaptiveLevel(){
   "Strong overall performance — try the next level in practice and retake placement to confirm.");}
  else if(avg<25&&cur>0&&(S.xp||0)>100){delta=-1;msg=L("المهام الحالية صعبة على أدائك المسجل — انزل مستوى مؤقتًا لبناء الأساس.",
   "Current tasks look too hard for your logged performance — step down temporarily to build foundations.");}
+ else if(!vals.length)msg=L("لا بيانات أداء مسجلة بعد — لا تغيير مستوى بلا دليل. أكمل أنشطة أولًا.",
+  "No logged performance data yet — no level change without evidence. Complete some activities first.");
  else msg=L("مستواك الحالي مناسب لأدائك المسجل — استمر وسيُعاد الحساب مع كل تقدم.",
   "Your current level fits your logged performance — keep going; this recalculates as you progress.");
  return {avg:Math.round(avg),delta:delta,
@@ -7675,13 +8011,13 @@ function forecast(){
  return {days:days,gap:gap,needed:needed,planned:planned,verdict:verdict};
 }
 function weeklyPlan(){
- var j=jState(),m=mastery(),weak=weakest(m,j.goal);
+ var j=jState(),m=mastery(),weak=focusOrGoal(m,j.goal),hasWeak=weakest(m,j.goal).length>0;
  var daysAr=["السبت","الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة"];
  var daysEn=["Sat","Sun","Mon","Tue","Wed","Thu","Fri"];
  var goalPage=GOALS[j.goal].page;
  var plan=[
   {page:"review",ar:"مراجعة مستحقة + مفردات",en:"Due review + vocabulary"},
-  {page:SKILLS[weak[0]].page,ar:"أضعف مهارة: "+SKILLS[weak[0]].ar,en:"Weakest skill: "+SKILLS[weak[0]].en},
+  {page:SKILLS[weak[0]].page,ar:hasWeak?"أدنى مهارة مسجلة: "+SKILLS[weak[0]].ar:"مهارة هدفك: "+SKILLS[weak[0]].ar+" (لا بيانات ضعف بعد)",en:hasWeak?"Lowest logged skill: "+SKILLS[weak[0]].en:"Goal skill: "+SKILLS[weak[0]].en+" (no weakness data yet)"},
   {page:goalPage,ar:"تدريب الهدف: "+GOALS[j.goal].ar,en:"Goal practice: "+GOALS[j.goal].en},
   {page:SKILLS[weak[1]].page,ar:"مهارة ثانية: "+SKILLS[weak[1]].ar,en:"Second skill: "+SKILLS[weak[1]].en},
   {page:"studio",ar:"معلم شخصي / تمثيل موقف",en:"Personal tutor / roleplay"},
@@ -7712,7 +8048,15 @@ RENDER.journey=function(){
  var h=secHead("🧭 Perfect English 2.0 — رحلة تعلمك الذكية","🧭 Perfect English 2.0 — Your Smart Learning Journey",
   "نظام يدير رحلتك: هدف، تشخيص، خطة أسبوعية، خطوة تالية، وإتقان مهارات — من بياناتك الفعلية في التطبيق.",
   "A system managing your journey: goal, diagnosis, weekly plan, next step and skill mastery — from your real in-app data.");
- h+='<div class="card" style="border:3px solid var(--gold)"><h3>🎯 '+L("هدفك","Your goal")+'</h3>'
+ var _next0=recs[0];
+ h+='<div class="card" style="border:3px solid var(--gold)"><h3>▶️ '+L("اليوم ببساطة","Today, simply")+'</h3>'
+  +'<div class="kv"><span>'+L("هدفك","Your goal")+'</span><span><b>'+GOALS[j.goal].ic+" "+L(GOALS[j.goal].ar,GOALS[j.goal].en)+'</b></span></div>'
+  +'<div class="kv"><span>'+L("مستواك (تقدير أولي)","Your level (preliminary estimate)")+'</span><span><b>'+esc(S.level||L("غير مقاس بعد","Not measured yet"))+'</b> → '+j.targetLevel+'</span></div>'
+  +(_next0?'<p style="font-size:1.1rem"><b>'+L("درس اليوم: ","Today's lesson: ")+_next0.ic+" "+L(_next0.ar,_next0.en)+'</b><br><small>'+L(_next0.whyAr,_next0.whyEn)+'</small></p>'
+    +'<div class="btnrow"><button class="btn gold" onclick="go(\''+_next0.page+'\')">'+L("ابدأ درس اليوم","Start today's lesson")+'</button></div>':"")
+  +'</div>';
+ h+='<h3 class="sec">🗂️ '+L("التخطيط وأدوات المعلم (منفصلة عن درس اليوم)","Planning & teacher tools (separate from today's lesson)")+'</h3>';
+ h+='<div class="card" style="border:3px solid var(--gold)"><h3>🎯 '+L("هدفك وإعدادات الخطة","Your goal & plan settings")+'</h3>'
   +'<label class="lab">'+L("الهدف","Goal")+'</label><select id="jGoal" style="width:100%;padding:12px;border:2px solid var(--line);border-radius:14px">'
   +Object.keys(GOALS).map(function(k){return '<option value="'+k+'"'+(j.goal===k?" selected":"")+'>'+GOALS[k].ic+" "+L(GOALS[k].ar,GOALS[k].en)+'</option>';}).join("")+'</select>'
   +'<label class="lab">'+L("المستوى المستهدف","Target level")+'</label><select id="jTarget" style="width:100%;padding:12px;border:2px solid var(--line);border-radius:14px">'
@@ -7747,6 +8091,7 @@ RENDER.journey=function(){
  h+='<h3 class="sec">🏛️ '+L("بنية المنصة","Platform structure")+'</h3>'+hubCards();
  h+='<div class="card"><h3>🧩 '+L("خريطة إتقان المهارات","Skill mastery map")+'</h3>'
   +Object.keys(SKILLS).map(function(k){
+    if(!m[k].hasData)return '<div class="kv"><span>'+SKILLS[k].ic+" "+L(SKILLS[k].ar,SKILLS[k].en)+'</span><span>'+L("لا بيانات بعد","No data yet")+'</span></div>';
     return '<div class="kv"><span>'+SKILLS[k].ic+" "+L(SKILLS[k].ar,SKILLS[k].en)+'</span><span><b>'+m[k].pct+'%</b> · '+m[k].evidence+'</span></div>'
      +'<div class="progressbar"><i style="width:'+m[k].pct+'%"></i></div>';
    }).join("")
@@ -7830,7 +8175,8 @@ function skillData(){
   if(k==="vocab")base=Math.min(85,base+Math.min(40,(S.known||[]).length/3));
   if(k==="speaking"&&S.interview&&S.interview.best)base=Math.max(base,Math.min(90,S.interview.best));
   var pct=Math.max(0,Math.min(100,Math.round(base-mistakes*2)));
-  out[k]={pct:pct,tasks:tasks,mistakes:mistakes,
+  var hasData=tasks>0||mistakes>0||(k==="vocab"&&(S.known||[]).length>0)||(k==="speaking"&&!!(S.interview&&S.interview.best));
+  out[k]={pct:hasData?pct:null,hasData:hasData,tasks:tasks,mistakes:mistakes,
    evidence:tasks+" "+L("مهام","tasks")+(mistakes?" · "+mistakes+" "+L("أخطاء","mistakes"):"")};
  });
  return out;
@@ -7844,7 +8190,7 @@ function snapshotNow(m){
  return {date:new Date().toISOString().slice(0,10),level:S.level||"",
   xp:S.xp||0,streak:S.streak||0,tasks:Object.keys(S.done||{}).length,
   known:(S.known||[]).length,due:dueList().length,mistakes:mistakesTotal(),
-  skills:Object.keys(m).reduce(function(o,k){o[k]=m[k].pct;return o;},{})};
+  skills:Object.keys(m).reduce(function(o,k){o[k]=m[k].pct||0;return o;},{})};
 }
 function ensureSnapshot(m){
  var p=pliState(),today=new Date().toISOString().slice(0,10);
@@ -7883,7 +8229,8 @@ function unmasteredWords(){
 }
 function todayPlan(m,errs,words){
  var plan=[],due=dueList().length;
- var sorted=Object.keys(SK).sort(function(a,b){return m[a].pct-m[b].pct;});
+ var sorted=Object.keys(SK).filter(function(k){return m[k].hasData;})
+  .sort(function(a,b){return m[a].pct-m[b].pct;});
  var weak=sorted[0],weak2=sorted[1];
  if(!S.level)plan.push({page:"placement",ic:"🎯",
   ar:"اختبار تحديد المستوى أولًا",en:"Placement test first",
@@ -7891,18 +8238,20 @@ function todayPlan(m,errs,words){
  if(due>0)plan.push({page:"review",ic:"🔁",
   ar:"راجع "+due+" بطاقة مستحقة",en:"Review "+due+" due cards",
   whyAr:"مستحقة اليوم من أدائك السابق — تثبيتها قبل الجديد.",whyEn:"Due today from your previous performance — lock them in before new material."});
- plan.push({page:SK[weak].page,ic:SK[weak].ic,
+ if(weak)plan.push({page:SK[weak].page,ic:SK[weak].ic,
   ar:"ركّز على "+SK[weak].ar+" ("+m[weak].pct+"%)",en:"Focus on "+SK[weak].en+" ("+m[weak].pct+"%)",
-  whyAr:"أضعف مهارة في بياناتك المسجلة: "+m[weak].evidence+".",whyEn:"Weakest skill in your logged data: "+m[weak].evidence+"."});
+  whyAr:"أدنى مهارة في بياناتك المسجلة: "+m[weak].evidence+".",whyEn:"Lowest skill in your logged data: "+m[weak].evidence+"."});
+ else plan.push({page:"daily",ic:"📅",ar:"درس اليوم",en:"Today's lesson",
+  whyAr:"لا بيانات مسجلة بعد لتحديد مهارة ضعيفة — لا ضعف بلا دليل.",whyEn:"No logged data yet to identify a weak skill — no weakness without evidence."});
  if(errs.cats.length&&errs.cats[0].count>=2)plan.push({page:"studio",ic:"🧠",
   ar:"درس من خطئك الأكثر تكرارًا: "+errs.cats[0].label,en:"Lesson from your most repeated error: "+errs.cats[0].label,
   whyAr:"تكرر "+errs.cats[0].count+" مرات في سجلك.",whyEn:"Logged "+errs.cats[0].count+" times in your record."});
  if(words.inQueue.length||words.next.length)plan.push({page:"vocab",ic:"📚",
   ar:"كلمات لم تتقنها بعد",en:"Words not yet mastered",
   whyAr:"من قائمة مراجعتك وكلمات مستواك "+words.level+" غير المتقنة.",whyEn:"From your review queue and unmastered "+words.level+" words."});
- plan.push({page:SK[weak2].page,ic:SK[weak2].ic,
+ if(weak2)plan.push({page:SK[weak2].page,ic:SK[weak2].ic,
   ar:"مهارة ثانية: "+SK[weak2].ar+" ("+m[weak2].pct+"%)",en:"Second skill: "+SK[weak2].en+" ("+m[weak2].pct+"%)",
-  whyAr:"ثاني أضعف مهارة — جرعة قصيرة اليوم.",whyEn:"Second-weakest skill — a short dose today."});
+  whyAr:"ثاني أدنى مهارة مسجلة — جرعة قصيرة اليوم.",whyEn:"Second-lowest logged skill — a short dose today."});
  return plan.slice(0,5);
 }
 function weeklyReport(snaps,m){
@@ -7926,7 +8275,7 @@ function deltaTxt(n,unit){return (n>0?"+":"")+n+(unit?" "+unit:"");}
 function panelHTML(){
  var m=skillData(),snaps=ensureSnapshot(m),errs=repeatedErrors(),words=unmasteredWords();
  var withData=Object.keys(SK).filter(function(k){return m[k].tasks>0||m[k].mistakes>0||(k==="vocab"&&(S.known||[]).length>0);});
- var sorted=Object.keys(SK).slice().sort(function(a,b){return m[b].pct-m[a].pct;});
+ var sorted=Object.keys(SK).filter(function(k){return m[k].hasData;}).sort(function(a,b){return m[b].pct-m[a].pct;});
  var strengths=sorted.filter(function(k){return withData.indexOf(k)>=0&&m[k].pct>=40;}).slice(0,2);
  var weaknesses=sorted.slice().reverse().filter(function(k){return withData.indexOf(k)>=0;}).slice(0,2);
  var plan=todayPlan(m,errs,words),week=weeklyReport(snaps,m);
@@ -9070,7 +9419,8 @@ function mastery(){return SK2.map(function(s){
  var base=Math.min(70,tasks*7);
  if(s[2]==="Vocabulary")base=Math.min(85,base+Math.min(40,(S.known||[]).length/3));
  var pct=Math.max(0,Math.min(100,Math.round(base-mistakes*2)));
- return {ic:s[0],ar:s[1],en:s[2],page:s[3],pct:pct,tasks:tasks,mistakes:mistakes};});}
+ var hasData=tasks>0||mistakes>0||(s[2]==="Vocabulary"&&(S.known||[]).length>0);
+ return {ic:s[0],ar:s[1],en:s[2],page:s[3],pct:hasData?pct:null,hasData:hasData,tasks:tasks,mistakes:mistakes};});}
 function last7(){var i=ins(),out=[];
  for(var k=6;k>=0;k--){var d=new Date(Date.now()-k*86400000);
   var key=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
@@ -9116,8 +9466,8 @@ RENDER.insights=function(){var el=document.getElementById("page-insights");if(!e
  var days=last7();
  var activeDays=days.filter(function(d){return d.xp>0;}).length;
  var doneDates={};Object.keys(S.done||{}).forEach(function(k){doneDates[S.done[k]]=1;});
- var m=mastery(),sorted=m.slice().sort(function(a,b){return b.pct-a.pct;});
- var strongest=sorted[0],weakest=sorted[sorted.length-1];
+ var m=mastery(),sorted=m.filter(function(x){return x.hasData;}).sort(function(a,b){return b.pct-a.pct;});
+ var strongest=sorted[0]||null,weakest=sorted[sorted.length-1]||null;
  var acc=(stats.correct+stats.wrong)>0?Math.round(stats.correct/(stats.correct+stats.wrong)*100):null;
  var due=0;try{due=srsDue().length;}catch(e){due=(S.srs||[]).length;}
  var j=S.journey||{};
@@ -9133,7 +9483,8 @@ RENDER.insights=function(){var el=document.getElementById("page-insights");if(!e
  engagement.push(L("أيام نشطة آخر أسبوع (من تتبع XP): ","Active days in the last week (XP tracking): ")+activeDays+"/7 · 🔥 "+(S.streak||0)+" "+L("يوم متتالٍ","day streak"));
  engagement.push(L("مهام منجزة إجمالًا: ","Total tasks done: ")+Object.keys(S.done||{}).length+" · "+L("كلمات متقنة: ","Words mastered: ")+(S.known||[]).length+" · "+L("بطاقات مراجعة مستحقة: ","Review cards due: ")+due);
  if(acc!=null)engagement.push(L("دقة إجابات الألعاب: ","Game answer accuracy: ")+acc+"% ("+stats.correct+"✓ / "+stats.wrong+"✗)");
- engagement.push(L("أقوى مهارة: ","Strongest skill: ")+strongest.ic+" "+L(strongest.ar,strongest.en)+" "+strongest.pct+"% · "+L("تحتاج تركيزًا: ","Needs focus: ")+weakest.ic+" "+L(weakest.ar,weakest.en)+" "+weakest.pct+"%");
+ if(strongest&&weakest)engagement.push(L("أعلى مهارة مسجلة: ","Highest logged skill: ")+strongest.ic+" "+L(strongest.ar,strongest.en)+" "+strongest.pct+"% · "+L("أدنى مهارة مسجلة: ","Lowest logged skill: ")+weakest.ic+" "+L(weakest.ar,weakest.en)+" "+weakest.pct+"%");
+ else engagement.push(L("لا بيانات مهارات مسجلة بعد — لا قوة ولا ضعف بلا دليل.","No logged skill data yet — no strength or weakness without evidence."));
  if(due>0)engagement.push(L("⚠️ عندك مراجعة مستحقة — تثبيتها اليوم أعلى قيمة من محتوى جديد.","⚠️ You have due review — locking it in today beats new content."));
  else if(activeDays>=4)engagement.push(L("✅ انتظام ممتاز هذا الأسبوع — حافظ على الإيقاع وارفع الهدف قليلًا.","✅ Excellent consistency this week — keep the rhythm and raise your target a little."));
  else engagement.push(L("جرّب جلسات قصيرة يومية بدل جلسة طويلة متقطعة — الانتظام يبني الذاكرة.","Try short daily sessions instead of one long irregular session — consistency builds memory."));
@@ -9168,7 +9519,7 @@ RENDER.insights=function(){var el=document.getElementById("page-insights");if(!e
    :'<p class="sub">—</p>')
  +card("🧠 "+L("إتقان المهارات","Skill mastery"),
    m.map(function(s){return '<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;gap:8px"><span>'+s.ic+" <b>"+L(s.ar,s.en)+'</b> <span class="sub">('+s.tasks+" "+L("مهام","tasks")+(s.mistakes?" · "+s.mistakes+" "+L("أخطاء","mistakes"):"")+')</span></span><b>'+s.pct+'%</b></div>'
-     +bar(s.pct)+'<button class="btn ghost" style="min-height:36px;padding:3px 12px;margin-top:5px" onclick="go(\''+s.page+'\')">'+L("تدرّب","Train")+'</button></div>';}).join("")
+     +(s.hasData?bar(s.pct):"")+'<button class="btn ghost" style="min-height:36px;padding:3px 12px;margin-top:5px" onclick="go(\''+s.page+'\')">'+L("تدرّب","Train")+'</button></div>';}).join("")
    +'<p class="sub">'+L("نسب تقديرية من مهامك وأخطائك المسجلة — ليست شهادة مستوى.","Estimated percentages from your logged tasks and mistakes — not a level certificate.")+'</p>')
  +card("🎯 "+L("أهدافي","My goals"),
    '<div class="kv"><span>'+L("المستوى الحالي","Current level")+'</span><span>'+esc(S.level||L("غير مقاس بعد","not measured yet"))+'</span></div>'
@@ -9527,6 +9878,249 @@ register("globalreq","🌍","المتطلبات العالمية وMVP","Global 
 if(location.hash.indexOf("#mvpdash")===0)go("mvpdash");
 if(location.hash.indexOf("#kpi")===0)go("kpi");
 if(location.hash.indexOf("#globalreq")===0)go("globalreq");
+})();
+</script>
+<script>
+/* ===== Trust review: assessment accuracy before new content =====
+   Scientific audit of the placement bank (2026-12-29):
+   - Generated vocabulary items blanked generic examples ("We talked
+     about the ___ yesterday" — flower/frog/stone/waterfall ALL fit)
+     with same-theme distractors. Removed; replaced by curated items
+     whose context admits one answer.
+   - Items with two linguistically correct answers now ACCEPT both
+     (e.g. "If it rains, we stay / will stay at home").
+   - Reading items showed only the first sentence, sometimes without
+     the answer ("Milo is a small cat." Where does Milo hide?).
+     Full story context is now shown.
+   - Grammar/listening/reading levels were assigned by rotation
+     (lv = 1 + i%5), not difficulty. Recalibrated by structure type;
+     still teacher estimates against CEFR descriptors until piloted
+     and calibrated on real learners with known levels.
+   - Near-duplicate template families (same listening/reading frame
+     with a name swapped) are never sampled twice in one attempt. */
+(function(){
+"use strict";
+if(typeof PLACEMENT_BANK==="undefined")return;
+
+/* ---- curated vocabulary: one defensible answer per item ---- */
+var CURATED=[
+ /* A1 */
+ [1,"I use a ___ to write on paper.",["pen","spoon","shoe","chair"],0],
+ [1,"She reads a ___ before bed.",["banana","book","bus","door"],1],
+ [1,"We sleep in a ___.",["shoe","cup","bed","tree"],2],
+ [1,"The sun is ___ in the sky at noon, so wear sunglasses.",["hungry","asleep","square","bright"],3],
+ [1,"He is thirsty, so he wants a glass of ___.",["water","bread","rice","cheese"],0],
+ [1,"My mother's mother is my ___.",["sister","grandmother","aunt","cousin"],1],
+ [1,"We go to school by ___.",["book","apple","bus","window"],2],
+ [1,"It is raining, so take an ___.",["sandwich","notebook","chair","umbrella"],3],
+ [1,"The baby is crying because she is ___.",["hungry","tall","blue","Monday"],0],
+ [1,"Please open the ___ and come in.",["milk","door","song","shoe"],1],
+ /* A2 */
+ [2,"The doctor told him to take this ___ twice a day for his cough.",["medicine","homework","ticket","weather"],0],
+ [2,"We missed the train because we arrived at the station too ___.",["early","late","quietly","happily"],1],
+ [2,"She saved money for a year to ___ a new bicycle.",["sell","lend","buy","steal"],2],
+ [2,"The soup needs more ___ because it is not salty enough.",["sugar","lemon","rice","salt"],3],
+ [2,"He apologised because he had made a ___.",["mistake","journey","sandwich","photograph"],0],
+ [2,"The library is quiet, so please ___.",["shout","whisper","sing","laugh"],1],
+ [2,"We wear warm coats in ___ because it snows.",["summer","July","winter","noon"],2],
+ [2,"She put the letter in an ___ and posted it.",["fridge","oven","shoe","envelope"],3],
+ [2,"The opposite of 'cheap' is ___.",["expensive","easy","noisy","hungry"],0],
+ [2,"He rides a bicycle to work because he wants to stay ___.",["late","fit","famous","quiet"],1],
+ /* B1 */
+ [3,"She was ___ when she heard she had passed; she smiled all day.",["furious","terrified","delighted","bored"],2],
+ [3,"Please ___ the form and return it to the office.",["ignore","tear","forget","complete"],3],
+ [3,"The new bridge will ___ the two sides of the river.",["connect","divide","hide","paint"],0],
+ [3,"He speaks three languages ___.",["fluency","fluently","fluent","flow"],1],
+ [3,"We need to ___ a decision before Friday.",["do","say","make","tell"],2],
+ [3,"The instructions were clear, so the task was ___ to follow.",["impossible","invisible","expensive","easy"],3],
+ [3,"She ___ her keys at home, so she could not open the door.",["left","bought","washed","painted"],0],
+ [3,"The hotel offers free ___ in the morning: eggs, bread and coffee.",["dinner","breakfast","lunch","midnight"],1],
+ [3,"His job is to ___ patients in the hospital.",["arrest","photograph","treat","ignore"],2],
+ [3,"The film was so ___ that I fell asleep.",["exciting","funny","loud","boring"],3],
+ /* B2 */
+ [4,"The evidence was ___; it proved nothing either way.",["inconclusive","decisive","overwhelming","final"],0],
+ [4,"She has an ___ for detail and notices every small error.",["ear","eye","hand","foot"],1],
+ [4,"Prices rose sharply, so demand ___.",["climbed","soared","fell","increased"],2],
+ [4,"He was reluctant to speak, so he answered ___.",["confidently","eagerly","proudly","hesitantly"],3],
+ [4,"The report ___ that costs will increase next year.",["predicts","remembers","forgets","hides"],0],
+ [4,"We must ___ the risks before signing the contract.",["ignore","assess","increase","celebrate"],1],
+ [4,"Her argument was ___ by new data, so it became stronger.",["weakened","destroyed","supported","ignored"],2],
+ [4,"The medicine should ___ the pain within an hour.",["cause","increase","describe","relieve"],3],
+ [4,"He gave a ___ answer: yes, no, and maybe.",["vague","clear","precise","definite"],0],
+ [4,"The company will ___ 50 new workers next month.",["dismiss","employ","reject","retire"],1],
+ /* C1 */
+ [5,"His apology was ___; he clearly did not mean it.",["heartfelt","genuine","insincere","sincere"],2],
+ [5,"The novel's plot is ___: every chapter reveals a new twist.",["predictable","dull","simple","intricate"],3],
+ [5,"She ___ the offer because the salary was too low.",["declined","accepted","welcomed","praised"],0],
+ [5,"The two theories are ___: they cannot both be true.",["identical","incompatible","complementary","consistent"],1],
+ [5,"He spoke ___ about his childhood, remembering every detail.",["vaguely","rarely","vividly","never"],2],
+ [5,"The policy was ___ to reduce pollution, but emissions rose.",["pretended","refused","avoided","intended"],3],
+ [5,"Her criticism was ___ but fair.",["harsh","kind","gentle","polite"],0],
+ [5,"The results were ___ across all three trials: almost identical each time.",["random","consistent","contradictory","surprising"],1],
+ [5,"He is ___ to criticism and never takes offence.",["vulnerable","prone","immune","subject"],2],
+ [5,"The speech was full of ___ promises with no plan behind them.",["detailed","practical","costed","empty"],3]
+];
+/* drop generated vocab (generic-example blanks); keep the 6 hand-written
+   vocabulary items from the original PLACEMENT set */
+var originalVocab=(typeof PLACEMENT!=="undefined"?PLACEMENT:[])
+  .filter(function(q){return q.skill==="Vocabulary";});
+for(var i=PLACEMENT_BANK.length-1;i>=0;i--){
+  var q=PLACEMENT_BANK[i];
+  if(q.skill==="Vocabulary"&&originalVocab.indexOf(q)<0)
+    PLACEMENT_BANK.splice(i,1);
+}
+CURATED.forEach(function(c){
+  PLACEMENT_BANK.push({skill:"Vocabulary",lv:c[0],q:c[1],o:c[2],a:c[3],
+    why:"Only one option fits the meaning of the sentence."});
+});
+
+/* ---- accept every linguistically correct alternative ---- */
+function acceptAll(q,opts){
+  var acc=[q.a];
+  opts.forEach(function(o){var j=q.o.indexOf(o);if(j>=0&&acc.indexOf(j)<0)acc.push(j);});
+  if(acc.length>1){q.accept=acc;
+    q.why=((q.why?q.why+" ":"")+"More than one answer is correct English here; all are accepted.");}
+}
+PLACEMENT_BANK.forEach(function(q){
+  if(/If it rains tomorrow, we ___ at home/.test(q.q))acceptAll(q,["stay","will stay"]);
+  if(/They ___ football on Fridays/.test(q.q))acceptAll(q,["play","played"]);
+  if(/^Are there ___ apples/.test(q.q))acceptAll(q,["any","some"]);
+  if(/If you study hard, you ___ pass/.test(q.q))acceptAll(q,["will"]);
+  /* odd collocations rewritten so the intended answer is the natural one */
+  if(q.q==="She is married ___ her work.")q.q="She is married ___ Ahmed.";
+  if(q.q==="She is late ___ her work.")q.q="She is late ___ school.";
+});
+
+/* same valid-alternative rule in every other section's MCQ banks */
+(function(){
+  var banks=[];
+  try{GRAMMAR.forEach(function(g){banks.push(g.qs||[]);});}catch(e){}
+  try{Object.keys(STEP_BANK).forEach(function(k){banks.push(STEP_BANK[k]||[]);});}catch(e){}
+  try{Object.keys(OTHER_BANK).forEach(function(k){banks.push(OTHER_BANK[k]||[]);});}catch(e){}
+  try{IELTS_MOCKS.forEach(function(m){Object.keys(m).forEach(function(k){if(Array.isArray(m[k]))banks.push(m[k]);});});}catch(e){}
+  try{STORIES.forEach(function(st){banks.push(st.qs||[]);});}catch(e){}
+  banks.forEach(function(list){list.forEach(function(q){
+    if(!q||!q.o)return;
+    if(/If it rains/.test(q.q))acceptAll(q,["stay","will stay","will be staying"]);
+    if(/^Are there ___ apples/.test(q.q))acceptAll(q,["any","some"]);
+    if(/They ___ football on Fridays/.test(q.q))acceptAll(q,["play","played"]);
+  });});
+})();
+
+/* ---- reading: show enough context to answer from ---- */
+if(typeof STORIES!=="undefined"){
+  PLACEMENT_BANK.forEach(function(q){
+    if(q.skill!=="Reading")return;
+    for(var s=0;s<STORIES.length;s++){
+      var st=STORIES[s];
+      var hit=(st.qs||[]).some(function(x){return q.q.indexOf(x.q)>=0;});
+      if(!hit)continue;
+      var question=(st.qs[0]||{}).q||"";
+      (st.qs||[]).forEach(function(x){if(q.q.indexOf(x.q)>=0)question=x.q;});
+      var context=st.text.split(/(?<=[.!?])\s+/).slice(0,3).join(" ");
+      q.q="“"+context+"” "+question;
+      break;
+    }
+  });
+}
+
+/* ---- recalibrate levels by structure, not by rotation ---- */
+function grammarLevel(q){
+  var t=q.q;
+  if(q.lv===6)return 6;
+  if(/Hardly had|I wish I|suggested ___|ambiguous|persuasive/.test(t))return 5;
+  if(/has ___|have ___|have lived|has worked|has taught|have waited|___ 2019|___ six months|___ ten years|___ an hour/.test(t))return 3;
+  if(/was written|was built|are made|was opened|is served|If it rains|If you study|If water|If you heat|school ___ I studied|teacher ___ helped|student ___ won|decided ___|avoided ___|promised ___|good ___|responsible ___|married ___|famous ___|tired ___|pleased ___|late ___/.test(t))return 3;
+  if(/Yesterday|last night|isn't ___|Are there|than that one|student in the class|There are ___ books/.test(t))return 2;
+  if(/is ___|Look!/.test(t))return 2;
+  return 1;
+}
+PLACEMENT_BANK.forEach(function(q){
+  if(q.skill==="Grammar")q.lv=grammarLevel(q);
+  if(q.skill==="Listening"&&q.lv<6)q.lv=/scepticism|deferred|Notwithstanding/.test(q.audio||"")?5:2;
+  if(q.skill==="Reading"&&/lived in (Riyadh|Jeddah|Cairo|Madinah|Dammam|Alexandria|Tabuk|Luxor|Abha|Yanbu|Giza)/.test(q.q))q.lv=1;
+});
+
+/* ---- sampling: 5 per level, no template family twice, skill spread ---- */
+function familyKey(q){
+  return (q.skill+"|"+q.q+"|"+(q.audio||""))
+    .toLowerCase()
+    .replace(/\b(milo|sara|omar|layla|youssef|noura|khalid|mariam|ahmed|huda|tariq|salma|hassan)\b/g,"NAME")
+    .replace(/\b(riyadh|jeddah|cairo|madinah|dammam|alexandria|tabuk|luxor|abha|yanbu|giza|library workshop|science lecture|football training|art class)\b/g,"PLACE")
+    .replace(/\d+(:\d+)?/g,"#")
+    .replace(/[^a-z# ]/g," ").replace(/\s+/g," ").trim();
+}
+window.pePlacementFamily=familyKey;
+samplePlacement=function(){
+  var byLv={1:[],2:[],3:[],4:[],5:[],6:[]};
+  PLACEMENT_BANK.forEach(function(q){byLv[q.lv||3].push(q);});
+  var set=[],usedFamily={};
+  [1,2,3,4,5,6].forEach(function(lv){
+    var pool=Xshuffle(byLv[lv].slice());
+    /* round-robin by skill for a balanced sample */
+    var skills=["Vocabulary","Grammar","Reading","Listening"],picked=[];
+    var progressed=true;
+    while(picked.length<5&&progressed){
+      progressed=false;
+      for(var s=0;s<skills.length&&picked.length<5;s++){
+        for(var i=0;i<pool.length;i++){
+          var cand=pool[i];
+          if(cand.skill!==skills[s])continue;
+          if(usedFamily[familyKey(cand)])continue;
+          picked.push(cand);usedFamily[familyKey(cand)]=1;
+          pool.splice(i,1);progressed=true;break;
+        }
+      }
+    }
+    /* fill any remainder (e.g. C2 has fewer skills) */
+    for(var i=0;i<pool.length&&picked.length<5;i++){
+      if(usedFamily[familyKey(pool[i])])continue;
+      picked.push(pool[i]);usedFamily[familyKey(pool[i])]=1;
+    }
+    set=set.concat(picked);
+  });
+  return set;
+};
+if(typeof CONTENT_COUNTS!=="undefined")
+  CONTENT_COUNTS.placementBank=PLACEMENT_BANK.length;
+window.PE_PLACEMENT_BANK_AUDIT=function(){
+  return {total:PLACEMENT_BANK.length,
+    bySkill:PLACEMENT_BANK.reduce(function(a,q){a[q.skill]=(a[q.skill]||0)+1;return a;},{}),
+    byLevel:PLACEMENT_BANK.reduce(function(a,q){a[q.lv]=(a[q.lv]||0)+1;return a;},{}),
+    multiAccept:PLACEMENT_BANK.filter(function(q){return q.accept&&q.accept.length>1;}).length,
+    genericTemplates:PLACEMENT_BANK.filter(function(q){
+      return /talked about the ___|show me the ___|learned the word ___|was very interesting|important in daily life/.test(q.q);}).length};
+};
+
+/* ---- training vs official clarity on every assessment surface ---- */
+var TRAINING_NOTE={
+ ar:"تدريب وتقدير تدريبي فقط — ليست نتيجة رسمية ولا شهادة. المؤقّت هنا لإيقاع التدريب؛ ظروف الامتحان الرسمي وتصحيحه عند الجهة المعتمدة فقط.",
+ en:"Training practice and a training estimate only — not an official result or certificate. Timers here set practice pace; official conditions and marking belong to the accredited exam body only."};
+function addTrainingNote(pageId,extra){
+  var el=document.getElementById("page-"+pageId);
+  if(!el||el.querySelector(".pe-training-note"))return;
+  el.insertAdjacentHTML("afterbegin",
+    '<div class="note pe-training-note" style="text-align:left">🎓 '+L(TRAINING_NOTE.ar,TRAINING_NOTE.en)
+    +(extra?"<br>"+extra:"")+"</div>");
+}
+var IELTS_SPEAKING_DESCRIPTORS=
+ '<b>IELTS Speaking criteria (training reference, paraphrased):</b> '
+ +'Fluency &amp; Coherence — speak at length without long pauses, ideas linked logically. '
+ +'Lexical Resource — varied, precise vocabulary and paraphrase. '
+ +'Grammatical Range &amp; Accuracy — mix of simple/complex sentences, errors rarely block meaning. '
+ +'Pronunciation — clear sounds, word/sentence stress and intonation; assessed from microphone audio only, never from typed text. '
+ +'Timing: Part 1 short answers, Part 2 one minute to prepare then speak 1–2 minutes, Part 3 discussion. '
+ +'Our number is a training estimate against these criteria, not an official IELTS band.';
+["exams","step","ielts","examiner","write","speak","pron","shadow","talk","grammar","vocab","read","studio","grammartutor"]
+.forEach(function(id){
+  if(!RENDER[id])return;
+  var orig=RENDER[id];
+  RENDER[id]=function(){
+    var r=orig.apply(this,arguments);
+    addTrainingNote(id,id==="examiner"?IELTS_SPEAKING_DESCRIPTORS:"");
+    return r;
+  };
+});
 })();
 </script>
 </body>
