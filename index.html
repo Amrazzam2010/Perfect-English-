@@ -71,6 +71,15 @@ p.sub{color:var(--mut);margin:.1em 0 1em;font-weight:600}
 .tag.gold{background:#fff3d1;color:#8a6500}
 .tag.navy{background:var(--navy);color:#fff}
 .note{background:#fff8e1;border:2px solid var(--gold);border-radius:14px;padding:12px 16px;font-weight:600}
+.note:empty{display:none!important}
+#mapBar{position:sticky;top:0;z-index:60;background:#fff;border-bottom:3px solid var(--teal);box-shadow:0 4px 14px rgba(11,36,85,.10);padding:8px 10px;display:flex;gap:10px;align-items:center;justify-content:space-between;max-width:100%;box-sizing:border-box}
+#mapToggle{background:var(--navy);color:#fff;border:2px solid var(--gold);border-radius:999px;padding:9px 18px;font-weight:900;font-size:1rem;flex:0 0 auto}
+#currentSection{font-weight:900;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav#appMap{display:none}
+nav#appMap.open{display:block}
+nav#appMap .navin{flex-wrap:wrap;overflow:visible;justify-content:flex-start}
+nav#appMap .navin button{flex:1 1 30%;white-space:normal;text-align:center}
+@media(min-width:700px){nav#appMap .navin button{flex:1 1 18%}}
 .note.teal{background:#e6f7f9;border-color:var(--teal)}
 /* Home tiles */
 .tile{border:none;text-align:start;border-radius:20px;padding:18px;color:#fff;width:100%;box-shadow:0 6px 18px rgba(11,36,85,.18)}
@@ -294,7 +303,7 @@ select,input[type=text],textarea{max-width:100%}
   </div>
 </header>
 <div class="wa-note"><span data-ar="في حالة وجود أي ملاحظة التواصل على الواتساب" data-en="For any feedback, contact us on WhatsApp">في حالة وجود أي ملاحظة التواصل على الواتساب</span><a class="phonechip en" dir="ltr" href="https://wa.me/966564501505" target="_blank" rel="noopener" aria-label="WhatsApp 056 450 150 5"><svg class="iphoneico" viewBox="0 0 36 72" width="24" height="48" aria-hidden="true"><defs><linearGradient id="ipgb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17A9B8"/><stop offset=".55" stop-color="#0B2455"/><stop offset="1" stop-color="#F5B800"/></linearGradient></defs><rect x="1.5" y="1.5" width="33" height="69" rx="9" fill="#111827"/><rect x="4.5" y="4.5" width="27" height="63" rx="6.5" fill="url(#ipgb)"/><rect x="12" y="7" width="12" height="4" rx="2" fill="#111827"/><rect x="13" y="62" width="10" height="2.6" rx="1.3" fill="#ffffff" opacity=".9"/></svg><span class="pp pp1">056</span><span class="pp pp2">450</span><span class="pp pp3">150</span><span class="pp pp4">5</span></a></div>
-<nav><div class="navin" id="nav"><button class="on">🏠 الرئيسية</button><button>🎯 تحديد المستوى</button><button>📅 خطة اليوم</button><button>🗣️ المحادثة</button><button>🎧 الشادوينج</button><button>📖 القراءة</button><button>📚 الكلمات</button><button>🏆 الامتحانات</button></div></nav>
+<div id="mapBar"><button id="mapToggle" aria-expanded="false" aria-controls="appMap" onclick="toggleAppMap()">☰ خريطة التطبيق</button><span id="currentSection">🏠 الرئيسية</span></div><nav id="appMap" aria-label="App map"><div class="navin" id="nav"><button class="on">🏠 الرئيسية</button><button>🎯 تحديد المستوى</button><button>📅 خطة اليوم</button><button>🗣️ المحادثة</button><button>🎧 الشادوينج</button><button>📖 القراءة</button><button>📚 الكلمات</button><button>🏆 الامتحانات</button></div></nav>
 <main id="main"><div class="hero"><h2>👋 أهلًا بيك في Perfect English</h2><p>تحديد مستوى A1–C2، خطة يومية، محادثة 306 موضوعات، شادوينج 500 جملة، 2,449 كلمة، قراءة وكتابة وامتحانات IELTS وSTEP.</p><p id="bootMsg"><b>⏳ جارٍ تحميل التطبيق…</b> لو فضلت الرسالة دي ظاهرة، افتح الملف من قائمة ⋮ واختر Chrome أو متصفحك، لأن معاينة واتساب أحيانًا تمنع تشغيل التطبيق.</p><div class="btnrow"><button class="btn gold" onclick="location.reload()">🔄 إعادة المحاولة</button></div></div><div class="statgrid"><div class="stat"><div class="n">500</div><div class="l">جملة شادوينج</div></div><div class="stat"><div class="n">306</div><div class="l">موضوع محادثة</div></div><div class="stat"><div class="n">2,449</div><div class="l">كلمة</div></div><div class="stat"><div class="n">188</div><div class="l">سؤال تحديد مستوى</div></div></div></main>
 <footer>
   <div class="prep en">Prepared by Mr. Amr Azzam</div>
@@ -6336,16 +6345,17 @@ window.tkMic=function(p,btn){listen(btn,function(t){document.getElementById("tk-
 window.tkFlash=function(p,i,btn){var c=TK[p].cards[i];btn.innerHTML="<b>"+esc(c[1])+"</b>";speak(c[1],0.9);tkDone(p,3);};
 window.tkWord=function(p,w,btn){var d=TK[p].defs[w]||"";speak(w,0.85);document.getElementById("tk-out-"+p).innerHTML="🔤 <b>"+esc(w)+"</b>"+(d?" — "+esc(d):"");if(window.srsAdd)srsAdd(w,"word",d);};
 window.tkCheck=function(p,i,box){var st=tkState(p);st["c"+i]=box.checked;save();var all=TK[p].items.every(function(_,j){return st["c"+j];});if(all)tkDone(p,10);};
+window.tkChecklistDone=function(p,btn){var st=tkState(p),done=TK[p].items.filter(function(_,j){return st["c"+j];}).length,total=TK[p].items.length;save();var o=document.getElementById("tk-out-"+p);if(done===total){tkDone(p,10);o.innerHTML="🎉 "+L("أحسنت! أكملت كل المهام وحصلت على +10 XP.","Well done! You completed every task and earned +10 XP.");btn.textContent="🎉 "+L("اكتملت المهام","Tasks complete");}else{o.innerHTML="💾 "+L("اتحفظ تقدمك: ","Progress saved: ")+done+"/"+total+" — "+L("كمّل الباقي لتحصل على +10 XP.","finish the rest to earn +10 XP.");}};
 var adapt={lvl:1,score:0,n:0};
 var AQ=[["I ___ a student.",["am","is","are"],0],["She ___ yesterday.",["go","went","gone"],1],["If it rains, we ___ at home.",["stay","stays","stayed yesterday"],0],["The book ___ by Sara.",["wrote","was written","writing"],1],["Hardly ___ he arrived when it rained.",["had","has","have"],0]];
 window.tkAdapt=function(i,btn){var q=AQ[Math.min(adapt.lvl-1,AQ.length-1)],ok=i===q[2];adapt.n++;if(ok){adapt.score++;adapt.lvl=Math.min(5,adapt.lvl+1);}else adapt.lvl=Math.max(1,adapt.lvl-1);var o=document.getElementById("tk-out-placement");o.innerHTML=(ok?"✅":"❌")+" "+L("المستوى التكيفي","Adaptive level")+": "+adapt.lvl+" · "+adapt.score+"/"+adapt.n;setTimeout(function(){var el=document.getElementById("tk-body-placement");if(el)el.innerHTML=tkBody("placement");},700);if(adapt.n>=5)tkDone("placement",8);};
 window.tkTimer=function(p,btn){var s=60;btn.disabled=true;var iv=setInterval(function(){s--;btn.textContent="⏱️ "+s+"s";if(s<=0){clearInterval(iv);btn.disabled=false;btn.textContent="⏱️ 60s";speak("Time is up. Well done.",0.95);tkDone(p,5);}},1000);};
 window.tkReport=function(){var txt="Perfect English — "+(S.level||"Level not set")+" · XP "+S.xp+" · Streak "+S.streak+" · SRS "+((S.srs||[]).length);if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).catch(function(){});document.getElementById("tk-out-privacy").textContent="📋 "+txt;};
 function tkBody(p){var c=TK[p],st=tkState(p),h="";
- if(c.type==="checklist")h=c.items.map(function(it,i){return '<label style="display:block;margin:6px 0"><input type="checkbox" '+(st["c"+i]?"checked":"")+' onchange="tkCheck(\''+p+'\','+i+',this)"> '+esc(it)+'</label>';}).join("");
+ if(c.type==="checklist")h=c.items.map(function(it,i){return '<label style="display:block;margin:6px 0"><input type="checkbox" '+(st["c"+i]?"checked":"")+' onchange="tkCheck(\''+p+'\','+i+',this)"> '+esc(it)+'</label>';}).join("")+'<div class="btnrow"><button class="btn gold" onclick="tkChecklistDone(\''+p+'\',this)">✅ '+L("حفظ تقدمي","Save my progress")+'</button></div>';
  else if(c.type==="quiz")h='<p><b>'+esc(c.q)+'</b></p><div class="btnrow">'+c.opts.map(function(o,i){return '<button class="btn navy" onclick="tkQuiz(\''+p+'\','+i+',this)">'+esc(o)+'</button>';}).join("")+'</div><button class="btn" onclick="tkTimer(\''+p+'\',this)">⏱️ 60s</button>';
  else if(c.type==="dictation")h='<div class="btnrow"><button class="btn navy" onclick="tkSpeak(\''+p+'\',0.65)">🐢 '+L("بطيء","Slow")+'</button><button class="btn navy" onclick="tkSpeak(\''+p+'\',0.95)">🔊 '+L("اسمع","Listen")+'</button><button class="btn navy" onclick="tkSpeak(\''+p+'\',1.2)">⚡ '+L("سريع","Fast")+'</button><button class="btn" onclick="tkTimer(\''+p+'\',this)">⏱️ 60s</button></div><input id="tk-in-'+p+'" class="stField" style="width:100%" placeholder="'+L("اكتب ما سمعته…","Type what you heard…")+'"><div class="btnrow"><button class="btn gold" onclick="tkDict(\''+p+'\')">✅ '+L("تحقق","Check")+'</button><button class="btn" onclick="tkMic(\''+p+'\',this)">🎤 '+L("كرر بالميكروفون","Repeat by mic")+'</button></div>';
- else if(c.type==="analyze"||c.type==="correct")h='<p><b>'+esc(c.prompt)+'</b></p><textarea id="tk-in-'+p+'" class="stField" rows="4" style="width:100%" placeholder="Write or speak here…"></textarea><div class="btnrow"><button class="btn gold" onclick="'+(c.type==="analyze"?"tkAnalyze":"tkCorrect")+'(\''+p+'\')">📊 '+L("حلّل / صحّح","Analyze / Correct")+'</button><button class="btn" onclick="tkMic(\''+p+'\',this)">🎤 '+L("اتكلم","Speak")+'</button><button class="btn navy" onclick="tkSpeak(\''+p+'\',0.9)">🔊</button></div>';
+ else if(c.type==="analyze"||c.type==="correct")h='<p><b>'+esc(c.prompt)+'</b></p><textarea id="tk-in-'+p+'" class="stField" rows="4" style="width:100%" placeholder="Write or speak here…"></textarea><div class="btnrow"><button class="btn gold" onclick="'+(c.type==="analyze"?"tkAnalyze":"tkCorrect")+'(\''+p+'\')">📊 '+L("حلّل / صحّح","Analyze / Correct")+'</button><button class="btn" onclick="tkMic(\''+p+'\',this)">🎤 '+L("اتكلم","Speak")+'</button><button class="btn navy" onclick="tkSpeak(\''+p+'\',0.9)">🔊 '+L("اسمع السؤال","Hear the prompt")+'</button></div>';
  else if(c.type==="flash")h='<div class="btnrow">'+c.cards.map(function(card,i){return '<button class="btn navy" onclick="tkFlash(\''+p+'\','+i+',this)">'+esc(card[0])+'</button>';}).join("")+'</div><p class="sub">'+L("اضغط البطاقة لسماعها وكشف معناها؛ تُحفظ في المراجعة.","Tap a card to hear and reveal it.")+'</p>';
  else if(c.type==="glossary")h='<p style="font-size:1.15em;line-height:2">'+c.text.split(" ").map(function(w){var clean=w.replace(/[^A-Za-z]/g,"").toLowerCase();return '<button class="chip" onclick="tkWord(\''+p+'\',\''+clean+'\',this)">'+esc(w)+'</button>';}).join(" ")+'</p><p class="sub">'+L("اضغط أي كلمة لسماعها ومعناها وحفظها في المراجعة المتباعدة.","Tap any word to hear it, see its meaning and save it to spaced review.")+'</p>';
  else if(c.type==="adaptive"){var q=AQ[Math.min(adapt.lvl-1,AQ.length-1)];h='<p><b>'+esc(q[0])+'</b></p><div class="btnrow">'+q[1].map(function(o,i){return '<button class="btn navy" onclick="tkAdapt('+i+',this)">'+esc(o)+'</button>';}).join("")+'</div><p class="sub">'+L("الصعوبة تتغير حسب إجابتك.","Difficulty adapts to your answer.")+'</p>';}
@@ -6591,5 +6601,36 @@ if(location.hash==="#interview")go("interview");
 })();
 </script>
 
+
+<script>
+/* ===== App map toggle + icon button labels (2026-12-29) ===== */
+(function(){
+window.toggleAppMap=function(force){
+ var nav=document.getElementById("appMap"),btn=document.getElementById("mapToggle");if(!nav||!btn)return;
+ var open=(typeof force==="boolean")?force:!nav.classList.contains("open");
+ nav.classList.toggle("open",open);btn.setAttribute("aria-expanded",open?"true":"false");
+ btn.textContent=open?("✕ "+L("إخفاء خريطة التطبيق","Hide app map")):("☰ "+L("خريطة التطبيق","App map"));
+};
+function updateCurrent(){
+ var cur=document.getElementById("currentSection"),nb=document.getElementById("nav-"+currentPage);
+ if(cur&&nb)cur.textContent=nb.textContent;
+ var btn=document.getElementById("mapToggle"),nav=document.getElementById("appMap");
+ if(btn&&nav&&!nav.classList.contains("open"))btn.textContent="☰ "+L("خريطة التطبيق","App map");
+}
+var _goMap=go;
+go=function(id){_goMap(id);updateCurrent();toggleAppMap(false);labelIcons();};
+var ICON_LABELS={"🔊":"اسمع / Listen","🗑️":"حذف / Delete","✕":"إيقاف / Stop","⭐":"أنجزت / Done","🎤":"ميكروفون / Microphone","⏸️":"إيقاف مؤقت / Pause","▶️":"تشغيل / Play"};
+function labelIcons(){
+ document.querySelectorAll("button").forEach(function(b){
+  var t=(b.textContent||"").trim();
+  if(ICON_LABELS[t]&&!b.getAttribute("aria-label")){b.setAttribute("aria-label",ICON_LABELS[t]);b.title=ICON_LABELS[t];}
+  if(!t&&!b.getAttribute("aria-label")){b.setAttribute("aria-label","زر / Button");b.title="زر / Button";}
+ });
+}
+window.labelIcons=labelIcons;
+updateCurrent();labelIcons();
+setInterval(labelIcons,1500);
+})();
+</script>
 </body>
 </html>
