@@ -8182,5 +8182,314 @@ if(window.PAGES&&!PAGES.some(function(p){return p[0]==="roadmap";})){
 if(location.hash.indexOf("#roadmap")===0){go("roadmap");}
 })();
 </script>
+<script>
+/* Perfect English Global — platform architecture infographic.
+   Modular Architecture: four portals over ten core engines over cloud
+   infrastructure. Every existing section is mapped to its engine/portal
+   and preserved; chips navigate to the real sections. Honest status:
+   learner/teacher surfaces are live in this app today; institution/admin
+   portals and the cloud layer are prepared, not live, until deployed. */
+(function(){
+"use strict";
+window.RENDER=window.RENDER||{};
+
+var CSS=""
++".arch-hero{position:relative;overflow:hidden;border-radius:22px;padding:26px 18px 20px;text-align:center;color:#fff;"
++"background:radial-gradient(120% 160% at 85% -20%,#17A9B8 0%,rgba(23,169,184,0) 55%),"
++"radial-gradient(90% 130% at 8% 115%,rgba(245,184,0,.38) 0%,rgba(245,184,0,0) 55%),"
++"linear-gradient(145deg,#071A42 0%,#0B2455 52%,#0E5E74 100%);"
++"box-shadow:0 16px 34px rgba(11,36,85,.34),inset 0 1px 0 rgba(255,255,255,.22)}"
++".arch-hero .globe{font-size:2rem;line-height:1;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}"
++".arch-hero h3{margin:8px 0 2px;font-size:1.42rem;letter-spacing:.14em;color:#F5B800;text-shadow:0 2px 14px rgba(245,184,0,.35)}"
++".arch-hero .arch-tag{margin:0;font-weight:700;letter-spacing:.06em;color:#DFF6F9}"
++".arch-hero .mission{margin:10px auto 0;max-width:34em;font-size:.86rem;line-height:1.65;color:#C9E7EE}"
++".arch-chips{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:14px}"
++".arch-chip{border:1px solid rgba(143,216,224,.65);background:rgba(255,255,255,.10);color:#fff;"
++"border-radius:999px;padding:6px 13px;font-size:.8rem;font-weight:700;letter-spacing:.05em}"
++".arch-chip.gold{border-color:#F5B800;background:rgba(245,184,0,.16);color:#FFE08A}"
++".arch-flow{display:flex;justify-content:center;padding:2px 0}"
++".arch-flow span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:#fff;font-size:1.05rem;font-weight:900;"
++"background:linear-gradient(160deg,#17A9B8,#0B2455);box-shadow:0 8px 18px rgba(14,136,149,.4),inset 0 1px 0 rgba(255,255,255,.35)}"
++".arch-layer{border-radius:22px;padding:16px 14px 14px;background:linear-gradient(180deg,#FFFFFF,#EEF4FB);"
++"border:1px solid #D7E4F2;box-shadow:0 12px 28px rgba(11,36,85,.12)}"
++".arch-layer>h3{margin:0 0 3px;color:#0B2455;font-size:1.08rem}"
++".arch-layer>.sub{margin:0 0 12px}"
++".arch-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}"
++"@media(max-width:359px){.arch-grid{grid-template-columns:1fr}}"
++".arch-card{position:relative;border-radius:17px;padding:14px 12px 12px;background:#fff;border:1px solid #DFEAF6;"
++"box-shadow:0 7px 18px rgba(11,36,85,.09);overflow:hidden}"
++".arch-card:before{content:'';position:absolute;inset-inline-start:0;top:0;bottom:0;width:5px;"
++"background:linear-gradient(180deg,#F5B800,#17A9B8)}"
++".arch-card .ic{font-size:1.55rem;line-height:1.15}"
++".arch-card h4{margin:5px 0 3px;color:#0B2455;font-size:.98rem;line-height:1.35}"
++".arch-card p{margin:0;font-size:.8rem;line-height:1.6;color:#4A5B74}"
++".arch-status{display:inline-block;margin-top:9px;border-radius:999px;padding:3px 10px;font-size:.72rem;font-weight:800}"
++".arch-status.live{background:#E2F6EC;color:#0B6B3A;border:1px solid #9ADDB8}"
++".arch-status.prep{background:#FFF3D6;color:#8A5B00;border:1px solid #F0D488}"
++".arch-open{margin-top:9px;min-height:44px;width:100%;border:0;border-radius:12px;cursor:pointer;"
++"background:linear-gradient(135deg,#0B2455,#0E8895);color:#fff;font-weight:800;font-size:.85rem;"
++"box-shadow:0 8px 16px rgba(11,36,85,.25)}"
++".arch-open:active{transform:translateY(1px)}"
++".arch-sec{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}"
++".arch-sec button{min-height:44px;border:1px solid #BFE0E8;background:linear-gradient(180deg,#F4FBFC,#E7F4F7);"
++"color:#0B4A5E;border-radius:999px;padding:6px 11px;font-size:.76rem;font-weight:700;cursor:pointer}"
++".arch-cloud{border-radius:22px;padding:18px 14px 14px;color:#EAF6F9;"
++"background:radial-gradient(110% 150% at 90% -30%,rgba(23,169,184,.75) 0%,rgba(23,169,184,0) 55%),"
++"linear-gradient(150deg,#071A42,#0B2455 60%,#0A3A57);box-shadow:0 16px 32px rgba(11,36,85,.34)}"
++".arch-cloud>h3{margin:0 0 3px;color:#F5B800;font-size:1.08rem}"
++".arch-cloud>.sub{margin:0 0 12px;color:#BFDCE6}"
++".arch-cloud .arch-card{background:rgba(255,255,255,.07);border-color:rgba(143,216,224,.35);box-shadow:none}"
++".arch-cloud .arch-card h4{color:#fff}.arch-cloud .arch-card p{color:#C9E7EE}"
++".arch-map{width:100%;border-collapse:collapse;font-size:.8rem}"
++".arch-map th{text-align:start;color:#0B2455;padding:8px 6px;border-bottom:2px solid #F5B800}"
++".arch-map td{padding:7px 6px;border-bottom:1px solid #E3EDF7;vertical-align:top;color:#33465F}"
++".arch-map button{min-height:44px;border:0;background:none;color:#0E6E7E;font-weight:800;cursor:pointer;"
++"padding:4px 2px;text-align:start;font-size:.8rem}"
++".arch-prin{display:grid;grid-template-columns:1fr 1fr;gap:10px}"
++"@media(max-width:359px){.arch-prin{grid-template-columns:1fr}}"
++".arch-prin .arch-card p{font-size:.79rem}"
++"@media(prefers-reduced-motion:reduce){.arch-open:active{transform:none}}";
+
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function chip(id,label){return '<button type="button" onclick="go(\''+id+'\')">'+esc(label)+"</button>";}
+function status(live){
+ return live
+  ? '<span class="arch-status live">● '+L("حي في التطبيق اليوم","Live in the app today")+"</span>"
+  : '<span class="arch-status prep">◐ '+L("مُجهَّز — يُفعَّل عند النشر","Prepared — activates on deploy")+"</span>";
+}
+function flow(){return '<div class="arch-flow" aria-hidden="true"><span>↓</span></div>';}
+
+/* Existing sections -> [engine, portal]. Every section preserved. */
+var MAP=[
+ ["home","🏠 الرئيسية / Home","Analytics","Learner"],
+ ["journey","🧭 رحلتي 2.0 / My Journey","Analytics","Learner"],
+ ["beginners","🌱 المبتدئون / Beginners","CEFR","Learner"],
+ ["placement","🎯 تحديد المستوى / Placement","Assessment","Learner"],
+ ["path","🗺️ مسار التعلم / Learning Path","Gamification","Learner"],
+ ["daily","📅 خطة اليوم / Daily Plan","Analytics","Learner"],
+ ["talk","🗣️ المحادثة / Conversation","AI Tutor","Learner"],
+ ["studio","🎓 استوديو الدروس / Studio","AI Tutor","Learner"],
+ ["interview","🎤 الانترفيو / Interview","Speaking","Learner"],
+ ["speak","🎤 مدرب الكلام / Speaking","Speaking","Learner"],
+ ["shadow","🎧 الشادوينج / Shadowing","Speaking","Learner"],
+ ["twisters","👅 أعاصير اللسان / Tongue Twisters","Speaking","Learner"],
+ ["examiner","🎓 ممتحن IELTS / IELTS Examiner","Assessment","Learner"],
+ ["pron","👄 النطق / Pronunciation","Speaking","Learner"],
+ ["read","📖 القراءة / Reading","Reading","Learner"],
+ ["write","✍️ الكتابة / Writing","Writing","Learner"],
+ ["vocab","📚 الكلمات / Vocabulary","Vocabulary","Learner"],
+ ["grammar","🧩 القواعد / Grammar","CEFR","Learner"],
+ ["exams","🏆 الامتحانات / Exams","Assessment","Learner"],
+ ["step","🇸🇦 STEP","Assessment","Learner"],
+ ["ielts","🎓 IELTS","Assessment","Learner"],
+ ["business","💼 إنجليزي الأعمال / Business","AI Tutor","Learner"],
+ ["teacher","👨‍🏫 ركن المعلم / Teacher","Analytics","Teacher"],
+ ["radio","📻 الراديو / Radio","Listening","Learner"],
+ ["progress","📈 تقدمي / Progress","Analytics","Learner"],
+ ["review","🔁 المراجعة / Review","Vocabulary","Learner"],
+ ["privacy","🔒 الخصوصية / Privacy","Analytics","Admin"],
+ ["cloud","☁️ الحساب والمزامنة / Account & Sync","Analytics","Admin"],
+ ["cefr","🎓 مخطط CEFR / CEFR Blueprint","CEFR","Teacher"],
+ ["roadmap","🌍 خطة التحول / Global Plan","Analytics","Institution"]
+];
+
+var PORTALS=[
+ ["🎓","Learner Portal","بوابة المتعلم ومسار تعلمه الشخصي من المبتدئ حتى C2.",
+  "The learner's personal journey, Beginners to C2.",true,"journey"],
+ ["🖥️","Teacher Portal","إدارة الطلاب والفصول وتقارير التقدم وخطة التطوير.",
+  "Students, classes, progress reports and development plans.",true,"teacher"],
+ ["🏛️","Institution Portal","المدارس والمعاهد والجامعات: فصول وحسابات وتقارير مؤسسية.",
+  "Schools, institutes and universities: classes and reporting.",false,"cloud"],
+ ["🛡️","Admin Portal","الحسابات والصلاحيات والخصوصية وإدارة المنصة.",
+  "Accounts, roles, privacy and platform administration.",false,"privacy"]
+];
+
+var ENGINES=[
+ ["🧭","CEFR Engine","مخرجات Can-do ومستويات A1–C2 وأسئلة من محتوى كل درس.",
+  "Can-do outcomes, A1–C2 levels, lesson-linked questions.",
+  [["beginners","🌱 المبتدئون"],["grammar","🧩 القواعد"],["cefr","🎓 مخطط CEFR"]]],
+ ["🤖","AI Tutor","معلم شخصي: محادثة وتصحيح بشرح وذاكرة أخطاء متكررة.",
+  "Personal tutor: conversation, explained correction, error memory.",
+  [["talk","🗣️ المحادثة"],["studio","🎓 الاستوديو"],["business","💼 الأعمال"]]],
+ ["🎤","Speaking Engine","تحليل صوت فعلي وطلاقة وتوقفات ونطق من الميكروفون فقط.",
+  "Real audio analysis: fluency, pauses, mic-only pronunciation.",
+  [["speak","🎤 مدرب الكلام"],["shadow","🎧 الشادوينج"],["pron","👄 النطق"],["twisters","👅 أعاصير اللسان"],["interview","🎤 الانترفيو"]]],
+ ["✍️","Writing Engine","أربعة معايير IELTS وتصحيح جمل وإعادة كتابة تحافظ على الفكرة.",
+  "Four IELTS criteria, sentence correction, idea-preserving rewrite.",
+  [["write","✍️ الكتابة"]]],
+ ["📖","Reading Engine","قصص بمستويات وقاموس فوري واستماع مظلَّل جملة بجملة.",
+  "Levelled stories, tap dictionary, highlighted listening.",
+  [["read","📖 القراءة"]]],
+ ["🎧","Listening Engine","استماع بلا نص أولًا، إملاء بسرعات، وسكربت عند الطلب فقط.",
+  "Listen before reading, speed dictation, script on demand.",
+  [["radio","📻 الراديو"],["shadow","🎧 الشادوينج"]]],
+ ["📚","Vocabulary Engine","مراجعة متباعدة 1/3/7/14 ومطابقة وكلمات غير متقنة.",
+  "Spaced repetition 1/3/7/14, matching, unmastered words.",
+  [["vocab","📚 الكلمات"],["review","🔁 المراجعة"]]],
+ ["🏆","Assessment Engine","تحديد مستوى وSTEP وIELTS وتقدير تدريبي صريح لا Band موثوق.",
+  "Placement, STEP, IELTS — honest training estimates, not a Band.",
+  [["placement","🎯 تحديد المستوى"],["exams","🏆 الامتحانات"],["step","🇸🇦 STEP"],["ielts","🎓 IELTS"],["examiner","🎓 الممتحن"]]],
+ ["📈","Analytics Engine","ذكاء تعلم شخصي وأدلة تحسّن قبل/بعد والخطوة التالية.",
+  "Personal learning intelligence, before/after evidence, next step.",
+  [["home","🏠 الرئيسية"],["journey","🧭 رحلتي 2.0"],["daily","📅 خطة اليوم"],["progress","📈 تقدمي"],["teacher","👨‍🏫 ركن المعلم"]]],
+ ["🎮","Gamification Engine","مسار وقلوب ومهام يومية ودوري وشارات تحفّز الاستمرار.",
+  "Path, hearts, daily quests, league and badges for habit.",
+  [["path","🗺️ مسار التعلم"],["daily","📅 خطة اليوم"]]]
+];
+
+var CLOUD=[
+ ["🔌","API","واجهة موحدة تربط البوابات بالمحركات، بلا مفاتيح في المتصفح.",
+  "One API joining portals to engines; no keys in the browser."],
+ ["🗄️","Database","تقدم الطلاب والفصول والتقارير بمزامنة بين الأجهزة.",
+  "Learner progress, classes and reports synced across devices."],
+ ["🔐","Authentication","تسجيل دخول لكل طالب ومعلم ومؤسسة بصلاحيات منفصلة.",
+  "Sign-in for learner, teacher and institution with separate roles."],
+ ["🧠","AI Gateway","بوابة آمنة لنموذج الذكاء: المفتاح سر على الخادم فقط.",
+  "Secure gateway to the AI model; the key stays a server secret."],
+ ["🛡️","Security","حماية صفوف وحدود استخدام وخصوصية بيانات الطلاب.",
+  "Row-level protection, rate limits and learner-data privacy."],
+ ["🗂️","Storage","ملفات الصوت والتسجيلات والتقارير بمساحة آمنة لكل طالب.",
+  "Audio, recordings and reports in secure per-learner storage."],
+ ["📡","Monitoring","مراقبة الأداء والأخطاء والاستخدام لاكتشاف المشكلة مبكرًا.",
+  "Performance, error and usage monitoring to catch issues early."],
+ ["💾","Backup","نسخ احتياطي مجدول واستعادة للتقدم والبيانات عند الحاجة.",
+  "Scheduled backup and restore for progress and platform data."]
+];
+
+RENDER.architecture=function(){
+ var el=document.getElementById("page-architecture");if(!el)return;
+ var h="<style>"+CSS+"</style>";
+ h+='<div class="arch-hero"><div class="globe" aria-hidden="true">🌐</div>'
+  +"<h3>PERFECT ENGLISH GLOBAL</h3>"
+  +'<p class="arch-tag">Learn · Practice · Improve · Achieve</p>'
+  +'<div class="arch-chips"><span class="arch-chip">Web</span><span class="arch-chip">iOS</span>'
+  +'<span class="arch-chip">Android</span><span class="arch-chip gold">PWA</span></div>'
+  +'<p class="mission" dir="ltr">To empower learners worldwide to communicate confidently in English '
+  +"through personalized learning, intelligent assessment, and measurable progress.</p></div>";
+ h+='<p class="sub" style="text-align:center;margin-top:10px">'
+  +L("معمارية وحدات Modular: لكل نظام مسؤولية مستقلة، ويُطوَّر دون التأثير على بقية المنصة — مع الحفاظ على جميع الأقسام والمحتوى الحالي.",
+     "Modular architecture: each system owns one responsibility and evolves without breaking the rest — every existing section and its content preserved.")
+  +"</p>"+flow();
+
+ h+='<div class="arch-layer"><h3>🚪 '+L("البوابات الأربع","Four Portals")+"</h3>"
+  +'<p class="sub">'+L("تجربة مخصصة لكل طرف: متعلم، معلم، مؤسسة، إدارة.",
+                       "A dedicated experience for learner, teacher, institution and admin.")+'</p><div class="arch-grid">';
+ PORTALS.forEach(function(p){
+  h+='<div class="arch-card"><div class="ic" aria-hidden="true">'+p[0]+"</div><h4>"+p[1]+"</h4><p>"
+   +L(p[2],p[3])+"</p>"+status(p[4])
+   +'<button type="button" class="arch-open" onclick="go(\''+p[5]+'\')">'
+   +L("افتح","Open")+" "+p[1]+" ←</button></div>";
+ });
+ h+="</div></div>"+flow();
+
+ h+='<div class="arch-layer"><h3>⚙️ Core Learning &amp; Assessment Engines</h3>'
+  +'<p class="sub">'+L("عشرة محركات مستقلة؛ كل قسم حالي يعيش داخل محركه، واضغط أي قسم لفتحه.",
+                       "Ten independent engines; every current section lives in its engine — tap one to open it.")
+  +'</p><div class="arch-grid">';
+ ENGINES.forEach(function(e){
+  h+='<div class="arch-card"><div class="ic" aria-hidden="true">'+e[0]+"</div><h4>"+e[1]+"</h4><p>"
+   +L(e[2],e[3])+'</p><div class="arch-sec">'
+   +e[4].map(function(s){return chip(s[0],s[1]);}).join("")+"</div></div>";
+ });
+ h+="</div></div>"+flow();
+
+ h+='<div class="arch-cloud"><h3>☁️ Cloud Infrastructure &amp; Security</h3>'
+  +'<p class="sub">'+L("API · Database · Authentication · AI Gateway · Security · Storage · Monitoring · Backup — مُجهَّزة للنشر، والحفظ اليوم محلي على جهاز الطالب حتى التفعيل.",
+                       "API · Database · Authentication · AI Gateway · Security · Storage · Monitoring · Backup — prepared to deploy; today progress is stored on the learner's device until activation.")
+  +'</p><div class="arch-grid">';
+ CLOUD.forEach(function(c){
+  h+='<div class="arch-card"><div class="ic" aria-hidden="true">'+c[0]+"</div><h4>"+c[1]+"</h4><p>"
+   +L(c[2],c[3])+"</p>"+status(false)+"</div>";
+ });
+ h+='<div class="arch-card"><div class="ic" aria-hidden="true">☁️</div><h4>'
+  +L("الحساب والمزامنة","Account & Sync")+"</h4><p>"
+  +L("صفحة التفعيل الجاهزة: رابط المشروع وتسجيل الطالب ولوحة المعلم.",
+     "The ready activation page: project link, learner sign-in, teacher board.")
+  +'</p><button type="button" class="arch-open" onclick="go(\'cloud\')">'
+  +L("افتح الحساب والمزامنة ←","Open Account & Sync ←")+"</button></div>";
+ h+="</div></div>"+flow();
+
+ h+='<div class="arch-layer"><h3>🗂️ '+L("خريطة الأقسام — كل قسم ومحركه وبوابته",
+                                        "Section map — every section, its engine and portal")+"</h3>"
+  +'<p class="sub">'+L(MAP.length+" قسمًا محفوظة كلها؛ اضغط اسم القسم لفتحه.",
+                       "All "+MAP.length+" sections preserved; tap a name to open it.")
+  +'</p><table class="arch-map"><thead><tr><th>'+L("القسم","Section")+"</th><th>Engine</th><th>Portal</th></tr></thead><tbody>";
+ MAP.forEach(function(m){
+  h+='<tr><td><button type="button" onclick="go(\''+m[0]+'\')">'+esc(m[1])+"</button></td><td>"
+   +esc(m[2])+" Engine</td><td>"+esc(m[3])+" Portal</td></tr>";
+ });
+ h+="</tbody></table></div>";
+
+ var PHASES=[
+  ["1","Quality & Foundation","الجودة والأساس",
+   "مراجعة الاختبارات والدرجات ومحتوى CEFR وإصلاح الأخطاء وأداء iOS وتنظيم الوحدات.",
+   "Tests and scoring review, CEFR content, bug fixes, iOS performance, modular code.",
+   L("جارية الآن","In progress now"),true],
+  ["2","AI Integration","تكامل الذكاء",
+   "معلم ذكي حقيقي عبر AI Gateway ومدرب Speaking ومصحح Writing ودرس من الأخطاء.",
+   "Real AI tutor via the AI Gateway, speaking coach, writing assessor, error-based lessons.",
+   L("مُجهَّز — يُفعَّل عند نشر الخادم","Prepared — activates when the server deploys"),false],
+  ["3","Professional Platform","المنصة الاحترافية",
+   "تسجيل دخول وقاعدة بيانات سحابية وحسابات طلاب ولوحة معلم وتقارير وتحليلات.",
+   "Sign-in, cloud database, learner accounts, teacher dashboard, reports and analytics.",
+   L("مُجهَّز — يُفعَّل عند إنشاء المشروع السحابي","Prepared — activates when the cloud project is created"),false],
+  ["4","Global Expansion","التوسع العالمي",
+   "لغات متعددة وتجربة عالمية وWCAG 2.2 AA وخصوصية واختبارات جودة وأمان وهوية عالمية.",
+   "Many languages, global experience, WCAG 2.2 AA, privacy, quality/security tests, global brand.",
+   L("تخطيط وبدايات","Planning & beginnings"),false],
+  ["5","Mobile Apps","تطبيقات الموبايل",
+   "نبدأ بويب متجاوب وPWA يعمل على كل الأجهزة، ثم iOS وAndroid بنفس منطق التعلم والمحركات دون إعادة بناء.",
+   "Start with responsive web and PWA on every device, then iOS and Android reusing the same learning logic and engines — no rebuild.",
+   L("في ترتيبها بعد الويب المتجاوب","In order, after responsive web"),false]
+ ];
+ h+='<div class="arch-layer" style="margin-top:12px"><h3>🗓️ '
+  +L("مراحل التنفيذ — من الويب المتجاوب إلى تطبيقات الموبايل",
+     "Implementation phases — responsive web first, then mobile apps")+"</h3>"
+  +'<p class="sub">'+L("لا جدول زمني ثابت: المراحل ترتيب تنفيذ فقط، وتُنفَّذ كل مقترحاتها فورًا عند إعطائها. الأساس أولًا، ومنطق التعلم يُبنى مرة واحدة في المحركات، والويب وPWA وiOS وAndroid واجهات فوقه.",
+                       "No fixed timeline: phases are execution order only, and every proposal is executed as soon as it is given. Foundation first; learning logic is built once in the engines, web/PWA/iOS/Android are surfaces over it.")
+  +'</p><div class="arch-grid">';
+ PHASES.forEach(function(p){
+  h+='<div class="arch-card"><div class="ic" aria-hidden="true">'+p[0]+"️⃣</div><h4>"
+   +p[1]+"</h4><p><b>"+L(p[2],p[1])+"</b> — "+L(p[3],p[4])+"</p>"+status(p[6])
+   +'<p style="margin-top:6px;font-weight:700;color:#0E6E7E">'+p[5]+"</p></div>";
+ });
+ h+="</div></div>";
+
+ h+='<div class="arch-layer" style="margin-top:12px"><h3>🧱 '
+  +L("مبادئ المعمارية","Architecture principles")+'</h3><div class="arch-prin">'
+  +[["🧩",L("وحدات مستقلة","Independent modules"),
+     L("كل محرك وبوابة مسؤولية واحدة، والتطوير لا يكسر البقية.",
+       "One responsibility per engine and portal; change stays local.")],
+    ["📚",L("المحتوى محفوظ","Content preserved"),
+     L("نعيد بناء البنية والتقييم والتجربة، لا نحذف المحتوى والمزايا.",
+       "We rebuild structure, assessment and experience — not the content.")],
+    ["🎯",L("قياس صادق","Honest measurement"),
+     L("تقدير تدريبي معلن، وإثبات تحسّن قبل/بعد ولماذا والخطوة التالية.",
+       "Labelled training estimates; before/after proof, why, next step.")],
+    ["♿",L("وصول وخصوصية","Access & privacy"),
+     L("WCAG 2.2 AA هدفًا، وبيانات الطالب محمية ولا مفاتيح في المتصفح.",
+       "WCAG 2.2 AA as the target; learner data protected, no browser keys.")]
+   ].map(function(p){
+     return '<div class="arch-card"><div class="ic" aria-hidden="true">'+p[0]+"</div><h4>"
+      +p[1]+"</h4><p>"+p[2]+"</p></div>";
+   }).join("")
+  +"</div></div>";
+ el.innerHTML=h;
+};
+
+if(window.PAGES&&!PAGES.some(function(p){return p[0]==="architecture";})){
+ PAGES.push(["architecture","🏗️","معمارية المنصة","Architecture"]);
+ var nav=document.getElementById("nav"),main=document.getElementById("main");
+ if(nav&&main&&!document.getElementById("nav-architecture")){
+  var b=document.createElement("button");b.id="nav-architecture";
+  b.textContent="🏗️ "+L("معمارية المنصة","Architecture");
+  b.onclick=function(){go("architecture");};nav.appendChild(b);
+  var s=document.createElement("section");s.className="page";s.id="page-architecture";
+  main.appendChild(s);
+ }
+}
+if(location.hash.indexOf("#architecture")===0){go("architecture");}
+})();
+</script>
 </body>
 </html>
