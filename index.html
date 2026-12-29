@@ -8240,6 +8240,13 @@ var CSS=""
 +".arch-cloud>.sub{margin:0 0 12px;color:#BFDCE6}"
 +".arch-cloud .arch-card{background:rgba(255,255,255,.07);border-color:rgba(143,216,224,.35);box-shadow:none}"
 +".arch-cloud .arch-card h4{color:#fff}.arch-cloud .arch-card p{color:#C9E7EE}"
++".exec-row{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:start;padding:13px 12px;border-radius:17px;background:#fff;border:1px solid #DFEAF6;box-shadow:0 7px 18px rgba(11,36,85,.09);margin-bottom:10px;position:relative;overflow:hidden}"
++".exec-row:before{content:'';position:absolute;inset-inline-start:0;top:0;bottom:0;width:5px;background:linear-gradient(180deg,#F5B800,#17A9B8)}"
++".exec-num{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:linear-gradient(160deg,#0B2455,#0E8895);color:#F5B800;font-weight:900}"
++".exec-row h4{margin:1px 0 2px;color:#0B2455;font-size:.98rem}.exec-row p{margin:0;font-size:.8rem;line-height:1.6;color:#4A5B74}"
++".exec-week{white-space:nowrap;background:#E7F4F7;color:#0B4A5E;border:1px solid #BFE0E8;border-radius:999px;padding:4px 10px;font-size:.72rem;font-weight:800}"
++".exec-bar{height:9px;border-radius:99px;background:#E3EDF7;overflow:hidden;margin:9px 0 5px}.exec-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#17A9B8,#0B2455)}"
++".exec-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.72rem;font-weight:800;color:#0E6E7E}"
 +".arch-map{width:100%;border-collapse:collapse;font-size:.8rem}"
 +".arch-map th{text-align:start;color:#0B2455;padding:8px 6px;border-bottom:2px solid #F5B800}"
 +".arch-map td{padding:7px 6px;border-bottom:1px solid #E3EDF7;vertical-align:top;color:#33465F}"
@@ -8421,39 +8428,49 @@ RENDER.architecture=function(){
  h+="</tbody></table></div>";
 
  var PHASES=[
-  ["1","Quality & Foundation","الجودة والأساس",
-   "مراجعة الاختبارات والدرجات ومحتوى CEFR وإصلاح الأخطاء وأداء iOS وتنظيم الوحدات.",
-   "Tests and scoring review, CEFR content, bug fixes, iOS performance, modular code.",
-   L("جارية الآن","In progress now"),true],
-  ["2","AI Integration","تكامل الذكاء",
-   "معلم ذكي حقيقي عبر AI Gateway ومدرب Speaking ومصحح Writing ودرس من الأخطاء.",
-   "Real AI tutor via the AI Gateway, speaking coach, writing assessor, error-based lessons.",
-   L("مُجهَّز — يُفعَّل عند نشر الخادم","Prepared — activates when the server deploys"),false],
-  ["3","Professional Platform","المنصة الاحترافية",
-   "تسجيل دخول وقاعدة بيانات سحابية وحسابات طلاب ولوحة معلم وتقارير وتحليلات.",
-   "Sign-in, cloud database, learner accounts, teacher dashboard, reports and analytics.",
-   L("مُجهَّز — يُفعَّل عند إنشاء المشروع السحابي","Prepared — activates when the cloud project is created"),false],
-  ["4","Global Expansion","التوسع العالمي",
-   "لغات متعددة وتجربة عالمية وWCAG 2.2 AA وخصوصية واختبارات جودة وأمان وهوية عالمية.",
-   "Many languages, global experience, WCAG 2.2 AA, privacy, quality/security tests, global brand.",
-   L("تخطيط وبدايات","Planning & beginnings"),false],
-  ["5","Mobile Apps","تطبيقات الموبايل",
-   "نبدأ بويب متجاوب وPWA يعمل على كل الأجهزة، ثم iOS وAndroid بنفس منطق التعلم والمحركات دون إعادة بناء.",
-   "Start with responsive web and PWA on every device, then iOS and Android reusing the same learning logic and engines — no rebuild.",
-   L("في ترتيبها بعد الويب المتجاوب","In order, after responsive web"),false]
+  ["01","Discovery & Product Design","الاكتشاف وتصميم المنتج","1–2",2,
+   "تحليل المنتج وتوثيق المتطلبات والرؤية والجماهير ومعيار النجاح.",
+   "Product analysis, requirements, vision, audiences and the success criterion.",
+   L("✅ أُنجزت — المخطط الاستراتيجي v2.0","✅ Done — Strategic Blueprint v2.0"),true],
+  ["02","Architecture & Foundation","المعمارية والأساس","3–5",3,
+   "البنية التقنية الوحداتية وقواعد البيانات والأمان وإصلاح الدرجات وCEFR وأداء iOS.",
+   "Modular architecture, database, security, scoring and CEFR fixes, iOS performance.",
+   L("🔄 جارية الآن","🔄 In progress now"),true],
+  ["03","Core Platform Development","تطوير المنصة الأساسية","6–10",5,
+   "حسابات المستخدمين والبوابات التعليمية والمزامنة السحابية ولوحات المعلم والمؤسسة.",
+   "User accounts, learning portals, cloud sync, teacher and institution dashboards.",
+   L("🟡 مُجهَّزة — تُفعَّل عند إنشاء المشروع السحابي","🟡 Prepared — activates with the cloud project"),false],
+  ["04","Learning & Assessment Engines","محركات التعلم والتقييم","11–15",5,
+   "المهارات والاختبارات ومحركات التقييم وPersonal Learning Intelligence وأدلة التحسن.",
+   "Skills, tests, assessment engines, Personal Learning Intelligence and improvement evidence.",
+   L("🔄 جارية — المحركات قائمة والتقييم أُعيد بناؤه","🔄 In progress — engines live, assessment rebuilt"),true],
+  ["05","AI Integration","تكامل الذكاء الاصطناعي","16–19",4,
+   "المعلم الذكي والمحادثة والكتابة عبر AI Gateway آمن بلا مفاتيح في المتصفح.",
+   "AI tutor, conversation and writing through a secure AI Gateway, no browser keys.",
+   L("🟡 مُجهَّز — يُفعَّل عند نشر الخادم","🟡 Prepared — activates when the server deploys"),false],
+  ["06","Testing & Validation","الاختبار والتحقق","20–22",3,
+   "اختبارات تقنية وتربوية وأمنية، ومعايرة التقديرات مقابل ممتحنين مؤهلين.",
+   "Technical, pedagogical and security testing; calibrating estimates with qualified examiners.",
+   L("🔄 جارية — بوابة جودة وفحص أزرار، والمعايرة قادمة","🔄 In progress — quality gate live, calibration ahead"),true],
+  ["07","Global Launch","الإطلاق العالمي","23–24",2,
+   "الإطلاق التجريبي والتوسع الأولي، لغات متعددة وWCAG 2.2 AA وهوية عالمية وتطبيقات موبايل.",
+   "Pilot launch and first expansion, many languages, WCAG 2.2 AA, global brand and mobile apps.",
+   L("⚪ لم تبدأ بعد","⚪ Not started yet"),false]
  ];
- h+='<div class="arch-layer" style="margin-top:12px"><h3>🗓️ '
-  +L("مراحل التنفيذ — من الويب المتجاوب إلى تطبيقات الموبايل",
-     "Implementation phases — responsive web first, then mobile apps")+"</h3>"
-  +'<p class="sub">'+L("لا جدول زمني ثابت: المراحل ترتيب تنفيذ فقط، وتُنفَّذ كل مقترحاتها فورًا عند إعطائها. الأساس أولًا، ومنطق التعلم يُبنى مرة واحدة في المحركات، والويب وPWA وiOS وAndroid واجهات فوقه.",
-                       "No fixed timeline: phases are execution order only, and every proposal is executed as soon as it is given. Foundation first; learning logic is built once in the engines, web/PWA/iOS/Android are surfaces over it.")
-  +'</p><div class="arch-grid">';
+ h+='<div class="arch-layer" style="margin-top:12px"><h3>🚀 '
+  +L("خطة التنفيذ — 7 مراحل","Execution plan — 7 phases")+"</h3>"
+  +'<p class="sub">'+L("برنامج إعادة بناء مرجعي مدته 24 أسبوعًا تقريبًا، قابل للتعديل بحسب حجم فريق التطوير ونتائج الاختبارات. النسب توزيع تقريبي للجهد، ليست قياسًا لتقدم التنفيذ الفعلي. ولا جدول زمني ثابت: المراحل ترتيب تنفيذ فقط، وتُنفَّذ المقترحات كما هي في أسرع وقت فور إعطائها.",
+                       "A reference rebuild programme of about 24 weeks, adjustable to team size and test results. Percentages are an approximate effort distribution, not a measure of actual progress. No fixed timeline: phases are execution order only, and proposals are executed as given, as fast as possible.")
+  +'</p>';
  PHASES.forEach(function(p){
-  h+='<div class="arch-card"><div class="ic" aria-hidden="true">'+p[0]+"️⃣</div><h4>"
-   +p[1]+"</h4><p><b>"+L(p[2],p[1])+"</b> — "+L(p[3],p[4])+"</p>"+status(p[6])
-   +'<p style="margin-top:6px;font-weight:700;color:#0E6E7E">'+p[5]+"</p></div>";
+  var pct=Math.round(p[4]/24*100);
+  h+='<div class="exec-row"><div class="exec-num">'+p[0]+'</div><div><h4>'+p[1]+'</h4><p><b>'
+   +L(p[2],p[1])+"</b> — "+L(p[5],p[6])+'</p><div class="exec-bar" role="img" aria-label="'
+   +pct+'%"><i style="width:'+pct+'%"></i></div><div class="exec-meta"><span>'
+   +L("حصة الجهد التقريبية","Approx. effort share")+" "+pct+'%</span><span>'+p[7]+"</span></div></div>"
+   +'<span class="exec-week">'+L("الأسبوع ","Weeks ")+p[3]+"</span></div>";
  });
- h+="</div></div>";
+ h+="</div>";
 
  h+='<div class="arch-layer" style="margin-top:12px"><h3>🧱 '
   +L("مبادئ المعمارية","Architecture principles")+'</h3><div class="arch-prin">'
@@ -8489,6 +8506,32 @@ if(window.PAGES&&!PAGES.some(function(p){return p[0]==="architecture";})){
  }
 }
 if(location.hash.indexOf("#architecture")===0){go("architecture");}
+})();
+</script>
+<script>
+/* Phase 1 Discovery & Product Design deliverables page. */
+(function(){"use strict";window.RENDER=window.RENDER||{};
+RENDER.discovery=function(){var el=document.getElementById("page-discovery");if(!el)return;
+var items=[
+["📄","PRD — وثيقة متطلبات المنتج","المشكلة والجماهير الثلاثة ومعيار النجاح: إثبات التحسن ولماذا والخطوة التالية."],
+["🧩","Feature Inventory — جرد الميزات","كل الأقسام محفوظة: Keep أو Keep+Redesign. الحذف: لا شيء."],
+["🗺️","User Journey Maps","رحلات المتعلم والمعلم والمؤسسة وولي الأمر من الاكتشاف حتى دليل التحسن."],
+["🌍","اللغات والدول المستهدفة","العربية أولًا: السعودية ومصر والخليج والأردن، ثم لغات الخليج والعالم تدريجيًا."],
+["🎨","UI/UX Wireframes","هيكل عام، رئيسية المتعلم، درس، تحدث، لوحة معلم، مؤسسة وإدارة."],
+["🏗️","Technical Architecture","بوابات أربع، عشرة محركات، بنية سحابية آمنة بلا مفاتيح في المتصفح."],
+["✅","Acceptance Criteria","معيار قبول لكل ميزة: موبايل 390px، بلا أخطاء، بلا أزرار فارغة، حالة صادقة."]];
+el.innerHTML='<div class="card"><h2>🔎 '+L("المرحلة الأولى: Discovery & Product Design","Phase 1: Discovery & Product Design")+'</h2>'
++'<p>'+L("قبل كتابة أي كود جديد: وثيقة متطلبات احترافية PRD. نحتفظ بالمحتوى والميزات، ونعيد بناء البنية والتقييم والتجربة من الأساس. لا جدول زمني ثابت — التنفيذ بأسرع وقت.","Before new code: a professional PRD. Keep content and features; rebuild architecture, assessment and experience. No fixed timeline — execute as fast as possible.")+'</p>'
++items.map(function(i){return '<div class="card" style="margin:10px 0"><h3>'+i[0]+" "+i[1]+'</h3><p>'+i[2]+'</p></div>';}).join("")
++'<p><b>'+L("المخرجات الكاملة PDF وMarkdown محفوظة مع ملفات التطبيق: perfect-english-discovery-phase1","Full PDF and Markdown deliverables saved with app files: perfect-english-discovery-phase1")+'</b></p></div>';};
+if(window.PAGES&&!PAGES.some(function(p){return p[0]==="discovery";})){
+PAGES.push(["discovery","🔎","Discovery","Discovery"]);
+var nav=document.getElementById("nav"),main=document.getElementById("main");
+if(nav&&main&&!document.getElementById("nav-discovery")){
+var b=document.createElement("button");b.id="nav-discovery";b.textContent="🔎 Discovery";
+b.onclick=function(){go("discovery");};nav.appendChild(b);
+var s=document.createElement("section");s.className="page";s.id="page-discovery";main.appendChild(s);}}
+if(location.hash.indexOf("#discovery")===0){go("discovery");}
 })();
 </script>
 </body>
