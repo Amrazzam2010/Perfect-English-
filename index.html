@@ -309,7 +309,7 @@ button,a.btn,input,select,textarea{min-height:44px}
 </header>
 <div class="wa-note"><span data-ar="في حالة وجود أي ملاحظة التواصل على الواتساب" data-en="For any feedback, contact us on WhatsApp">في حالة وجود أي ملاحظة التواصل على الواتساب</span><a class="phonechip en" dir="ltr" href="https://wa.me/966564501505" target="_blank" rel="noopener" aria-label="WhatsApp 056 450 150 5"><svg class="iphoneico" viewBox="0 0 36 72" width="24" height="48" aria-hidden="true"><defs><linearGradient id="ipgb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17A9B8"/><stop offset=".55" stop-color="#0B2455"/><stop offset="1" stop-color="#F5B800"/></linearGradient></defs><rect x="1.5" y="1.5" width="33" height="69" rx="9" fill="#111827"/><rect x="4.5" y="4.5" width="27" height="63" rx="6.5" fill="url(#ipgb)"/><rect x="12" y="7" width="12" height="4" rx="2" fill="#111827"/><rect x="13" y="62" width="10" height="2.6" rx="1.3" fill="#ffffff" opacity=".9"/></svg><span class="pp pp1">056</span><span class="pp pp2">450</span><span class="pp pp3">150</span><span class="pp pp4">5</span></a></div>
 <div id="mapBar"><button id="mapToggle" aria-expanded="false" aria-controls="appMap" onclick="toggleAppMap()">☰ خريطة التطبيق</button><span id="currentSection">🏠 الرئيسية</span></div><nav id="appMap" aria-label="App map"><div class="navin" id="nav"><button class="on">🏠 الرئيسية</button><button>🎯 تحديد المستوى</button><button>📅 خطة اليوم</button><button>🗣️ المحادثة</button><button>🎧 الشادوينج</button><button>📖 القراءة</button><button>📚 الكلمات</button><button>🏆 الامتحانات</button></div></nav>
-<main id="main"><div class="hero"><h2>👋 أهلًا بيك في Perfect English</h2><p>تحديد مستوى A1–C2، خطة يومية، محادثة 306 موضوعات، شادوينج 500 جملة، 2,449 كلمة، قراءة وكتابة وامتحانات IELTS وSTEP.</p><p id="bootMsg"><b>⏳ جارٍ تحميل التطبيق…</b> لو فضلت الرسالة دي ظاهرة، افتح الملف من قائمة ⋮ واختر Chrome أو متصفحك، لأن معاينة واتساب أحيانًا تمنع تشغيل التطبيق.</p><div class="btnrow"><button class="btn gold" onclick="location.reload()">🔄 إعادة المحاولة</button></div></div><div class="statgrid"><div class="stat"><div class="n">500</div><div class="l">جملة شادوينج</div></div><div class="stat"><div class="n">306</div><div class="l">موضوع محادثة</div></div><div class="stat"><div class="n">2,449</div><div class="l">كلمة</div></div><div class="stat"><div class="n">188</div><div class="l">سؤال تحديد مستوى</div></div></div></main>
+<main id="main"><div class="hero"><h2>👋 أهلًا بك في Perfect English</h2><p>تحديد مستوى A1–C2، خطة يومية، محادثة 306 موضوعات، شادوينج 500 جملة، 2,449 كلمة، قراءة وكتابة وامتحانات IELTS وSTEP.</p><p id="bootMsg"><b>⏳ جارٍ تحميل التطبيق…</b> إذا بقيت هذه الرسالة ظاهرة، افتح الملف من قائمة ⋮ واختر Chrome أو متصفحك، لأن معاينة واتساب قد تمنع أحيانًا تشغيل التطبيق.</p><div class="btnrow"><button class="btn gold" onclick="location.reload()">🔄 إعادة المحاولة</button></div></div><div class="statgrid"><div class="stat"><div class="n">500</div><div class="l">جملة شادوينج</div></div><div class="stat"><div class="n">306</div><div class="l">موضوع محادثة</div></div><div class="stat"><div class="n">2,449</div><div class="l">كلمة</div></div><div class="stat"><div class="n">188</div><div class="l">سؤال تحديد مستوى</div></div></div></main>
 <footer>
   <div class="prep en">Prepared by Mr. Amr Azzam</div>
   <div data-ar="أكاديمية الذكاء الاصطناعي في التعليم — تعليم أذكى يبدأ من هنا" data-en="AI in Education Academy — Smarter Teaching Starts Here">أكاديمية الذكاء الاصطناعي في التعليم — تعليم أذكى يبدأ من هنا</div>
@@ -370,7 +370,7 @@ function listen(btn,onResult,statusEl){
   if(!SR){var m=L("🎙️ الميكروفون غير متاح في هذا المتصفح. جرّب Chrome على الكمبيوتر أو أندرويد، أو اكتب إجابتك بدلًا من الكلام.","🎙️ Microphone speech recognition is not available in this browser. Try Chrome on desktop/Android, or type your answer instead.");
     if(statusEl){statusEl.textContent=m;statusEl.className="note";statusEl.style.display="block";}else alertBox(m);return;}
   var rec=new SR();rec.lang=peAccent();rec.interimResults=false;rec.maxAlternatives=1;
-  btn.classList.add("listening");var old=btn.textContent;btn.textContent="🔴 "+L("بسمعك… اتكلم دلوقتي","Listening… speak now");
+  btn.classList.add("listening");var old=btn.textContent;btn.textContent="🔴 "+L("أستمع إليك… تحدث الآن","Listening… speak now");
   rec.onresult=function(e){onResult(e.results[0][0].transcript);};
   rec.onerror=function(e){if(statusEl){statusEl.textContent=L("لم أستطع سماعك (","Could not hear you (")+e.error+L("). تأكد من إذن الميكروفون وجرّب تاني.","). Check microphone permission and try again.");statusEl.className="note";statusEl.style.display="block";}};
   rec.onend=function(){btn.classList.remove("listening");btn.textContent=old;};
@@ -592,9 +592,9 @@ RENDER.home=function(){
    ["radio","📻","#a33b20","راديو إنجليزي مباشر","Live English Radio","محطات رسمية من أمريكا وبريطانيا وأستراليا.","Official stations from the USA, UK and Australia."],
    ["progress","📈","#12805c","تقدمي وسلسلتي","My Progress & Streak","نقاطك وأيامك المتتالية ونتائجك — محفوظة على جهازك.","Your XP, streak and results — saved on this device."]
   ];
-  var h='<div class="hero"><h2>'+L("أهلًا بيك في Perfect English 👋","Welcome to Perfect English 👋")+'</h2><p>'+
-    (S.level?L("مستواك الحالي: ","Your current level: ")+"<b>"+S.level+"</b>. "+L("كمّل خطة اليوم أو اختر أي قسم تحت.","Continue today's plan or pick any section below.")
-             :L("ابدأ باختبار تحديد المستوى عشان التدريب يبقى على مستواك بالضبط.","Start with the placement test so practice matches your level exactly."))+'</p>'+
+  var h='<div class="hero"><h2>'+L("أهلًا بك في Perfect English 👋","Welcome to Perfect English 👋")+'</h2><p>'+
+    (S.level?L("مستواك الحالي: ","Your current level: ")+"<b>"+S.level+"</b>. "+L("أكمل خطة اليوم أو اختر أي قسم تحت.","Continue today's plan or pick any section below.")
+             :L("ابدأ باختبار تحديد المستوى لكي التدريب يناسب مستواك بدقة.","Start with the placement test so practice matches your level exactly."))+'</p>'+
     '<div class="btnrow"><button class="btn gold" onclick="go(\'placement\')">🎯 '+L("حدّد مستواي","Find my level")+'</button>'+
     '<button class="btn" onclick="go(\'daily\')">📅 '+L("خطة اليوم","Today's plan")+'</button>'+
     '<button class="speakbtn" onclick="speak(\'Welcome to Perfect English with Mr. Amr Azzam. Let us learn English together, step by step.\')">🔊 '+L("اسمع ترحيبًا","Hear a welcome")+'</button></div></div>';
@@ -741,7 +741,7 @@ RENDER.daily=function(){
      '<div class="btnrow"><button class="btn navy" onclick="go(\''+t[0]+'\')">'+L("افتح القسم","Open section")+'</button>'+
      '<button class="btn gold" onclick="doneDaily('+i+')">✓ '+L("أنجزتها","Mark done")+"</button></div></div>";
   }).join("")+"</div>";
-  h+='<div class="note teal">🔥 '+L("سلسلتك الحالية: ","Current streak: ")+"<b>"+S.streak+"</b> "+L("يوم. كمّل كل يوم ولو ١٠ دقائق بس — الاستمرارية أهم من الكمية.","days. Keep going daily, even 10 minutes — consistency beats quantity.")+"</div>";
+  h+='<div class="note teal">🔥 '+L("سلسلتك الحالية: ","Current streak: ")+"<b>"+S.streak+"</b> "+L("يوم. أكمل كل يوم ولو عشر دقائق فقط — الاستمرارية أهم من الكمية.","days. Keep going daily, even 10 minutes — consistency beats quantity.")+"</div>";
   document.getElementById("page-daily").innerHTML=h;
 };
 function doneDaily(i){markDone("daily-"+todayStr()+"-"+i,15);RENDER.daily();}
@@ -853,7 +853,7 @@ RENDER.speak=function(){
      '<span class="timer" id="spTimer">1:00</span><button class="btn navy" onclick="startSpeakTimer()">⏱ '+L("مؤقّت دقيقة","1-minute timer")+"</button></div>";
   h+='<label class="lab">'+L("كلامك (يُكتب هنا من الميكروفون أو اكتبه بنفسك)","Your speech (from the microphone, or type it)")+'</label>'+
      '<textarea id="spText" dir="ltr" placeholder="Speak or type here…"></textarea>'+
-     '<div class="btnrow"><button class="micbtn" id="spMic">🎙️ '+L("اتكلم دلوقتي","Speak now")+'</button>'+
+     '<div class="btnrow"><button class="micbtn" id="spMic">🎙️ '+L("تحدث الآن","Speak now")+'</button>'+
      '<button class="btn gold" onclick="analyseSpeech()">📊 '+L("حلّل كلامي","Analyse my speech")+'</button></div>'+
      '<div id="spStatus" style="display:none;margin-top:10px"></div><div id="spFeedback"></div></div>';
   document.getElementById("page-speak").innerHTML=h;
@@ -867,7 +867,7 @@ function startSpeakTimer(){var el=document.getElementById("spTimer");var left=60
   spInt=setInterval(function(){left--;el.textContent="0:"+(left<10?"0":"")+left;if(left<=0){clearInterval(spInt);el.textContent="⏰";speak("Time is up.");}},1000);}
 function analyseSpeech(){
   var t=document.getElementById("spText").value.trim();var box=document.getElementById("spFeedback");
-  if(wordsOf(t).length<5){box.innerHTML='<div class="note">'+L("اتكلم أو اكتب جملتين على الأقل عشان أقدر أحلّل.","Speak or write at least two sentences so I can analyse.")+"</div>";return;}
+  if(wordsOf(t).length<5){box.innerHTML='<div class="note">'+L("اتكلم أو اكتب جملتين على الأقل لكي أقدر أحلّل.","Speak or write at least two sentences so I can analyse.")+"</div>";return;}
   var w=wordsOf(t);var uniq={};w.forEach(function(x){uniq[x]=1;});var uq=Object.keys(uniq).length;
   var fill=fillerCount(t);var links=(t.toLowerCase().match(/\b(because|however|firstly|secondly|finally|for example|in addition|on the other hand|therefore|although)\b/g)||[]).length;
   var sentences=t.split(/[.!?]+/).filter(function(s){return s.trim().length>2;}).length;
@@ -880,7 +880,7 @@ function analyseSpeech(){
    '<div class="kv"><span>'+L("كلمات ربط (because, however…)","Linking words")+"</span><span>"+links+'</span></div>'+
    '<div class="kv"><span>'+L("حشو (um, like, you know)","Fillers (um, like, you know)")+"</span><span>"+fill+"</span></div>"+
    (tips.length?'<div class="tip" style="margin-top:10px">💡 '+tips.map(esc).join(" ")+"</div>":"")+
-   '<p class="sub">'+L("دي ملاحظات قواعد مدمجة على النص المكتوب/المسموع، مش تقييم نطق كامل من خبير.","This is built-in rule feedback on the text, not a full expert pronunciation assessment.")+"</p></div>";
+   '<p class="sub">'+L("هذه ملاحظات قواعد مدمجة على النص المكتوب/المسموع، ليست تقييمًا نطق كامل من خبير.","This is built-in rule feedback on the text, not a full expert pronunciation assessment.")+"</p></div>";
   markDone("speak-"+todayStr(),15);
 }
 /* ============ SHADOWING ============ */
@@ -924,7 +924,7 @@ function shadowHard(){var s=SHADOW[shadowLevel][shadowIdx%SHADOW[shadowLevel].le
 var PAIRS=[["ship","sheep","a boat / an animal"],["live","leave","stay alive / go away"],["full","fool","filled / a silly person"],["bad","bed","not good / for sleeping"],["man","men","one man / more than one"],["sit","seat","sit down / a chair"],["think","sink","use your mind / go under water"],["three","tree","the number 3 / a tall plant"],["very","berry","really / a small fruit"],["light","right","not heavy, brightness / correct"],["work","walk","do a job / go on foot"],["heart","hurt","in your chest / feel pain"]];
 var STRESS=[["PHO-to-graph","photography"],["TEA-cher","teacher"],["im-POR-tant","important"],["de-VEL-op","develop"],["E-du-ca-tion","education"],["com-PU-ter","computer"],["HOS-pi-tal","hospital"],["un-der-STAND","understand"],["IN-ter-est-ing","interesting"],["tech-NO-lo-gy","technology"]];
 RENDER.pron=function(){
-  var h=secHead("👄 النطق — أمريكي وبريطاني","👄 Pronunciation — American & British","بدّل اللهجة من فوق (🇺🇸 / 🇬🇧) وكل الأصوات في التطبيق هتتغير. اسمع كل كلمة وردّدها.","Switch the accent at the top (🇺🇸 / 🇬🇧) and every voice in the app changes. Listen to each word and repeat it.");
+  var h=secHead("👄 النطق — أمريكي وبريطاني","👄 Pronunciation — American & British","غيّر اللهجة من الإعدادات (🇺🇸 / 🇬🇧) وستتغير كل الأصوات في التطبيق. اسمع كل كلمة وردّدها.","Switch the accent at the top (🇺🇸 / 🇬🇧) and every voice in the app changes. Listen to each word and repeat it.");
   h+='<div class="card"><h3>'+L("كلمات متقاربة الصوت (Minimal Pairs)","Minimal Pairs")+'</h3><p class="sub">'+L("فرق صوت واحد يغيّر المعنى! اسمع الكلمتين وقارن.","One sound changes the meaning! Listen to both words and compare.")+"</p>"+
     PAIRS.map(function(p){return '<div class="wordrow"><span class="en" dir="ltr"><b>'+p[0]+'</b> <span style="color:var(--mut)">vs</span> <b>'+p[1]+'</b></span><span class="en" dir="ltr">'+p[2]+'</span><span><button class="speakbtn" '+sayAttr(p[0])+'>🔊 '+p[0]+'</button> <button class="speakbtn" '+sayAttr(p[1])+'>🔊 '+p[1]+"</button></span></div>";}).join("")+"</div>";
   h+='<div class="card"><h3>🎯 '+L("اختبر أذنك","Test your ear")+'</h3><p class="sub">'+L("اضغط «شغّل كلمة» واسمع، وبعدين اختر الكلمة اللي سمعتها واضغط Check.","Press “Play a word”, listen, choose what you heard, then press Check.")+'</p><div id="earQuiz"></div><div class="btnrow"><button class="btn gold" onclick="newEarQuiz()">🔊 '+L("شغّل كلمة جديدة","Play a new word")+"</button></div></div>";
@@ -964,7 +964,7 @@ var STORIES=[
 var storyIdx=0;
 RENDER.read=function(){
   var st=STORIES[storyIdx];
-  var h=secHead("📖 قصص قصيرة وقراءة بصوت عالٍ","📖 Short Stories & Reading Aloud","اسمع القصة، اقرأها بصوت عالٍ بالميكروفون عشان كلماتك تتلوّن أخضر وأحمر، وبعدين جاوب الأسئلة واضغط Check.","Listen to the story, read it aloud with the microphone so your words turn green or red, then answer the questions and press Check.");
+  var h=secHead("📖 قصص قصيرة وقراءة بصوت عالٍ","📖 Short Stories & Reading Aloud","اسمع القصة، اقرأها بصوت عالٍ بالميكروفون لكي كلماتك تتلوّن أخضر وأحمر، ثم أجب الأسئلة واضغط Check.","Listen to the story, read it aloud with the microphone so your words turn green or red, then answer the questions and press Check.");
   h+='<div class="chips">'+STORIES.map(function(s,i){return '<button class="chip'+(i===storyIdx?" on":"")+'" onclick="storyIdx='+i+';RENDER.read()">'+s.lv+" · "+esc(s.title)+"</button>";}).join("")+"</div>";
   h+='<div class="card"><h3 class="en" dir="ltr">'+esc(st.title)+' <span class="tag gold">'+st.lv+"</span></h3>"+
      '<div class="story en" dir="ltr" id="storyText">'+esc(st.text)+"</div>"+
@@ -1003,7 +1003,7 @@ var WRITING=[
 var writeIdx=0;
 RENDER.write=function(){
   var w=WRITING[writeIdx];
-  var h=secHead("✍️ الكتابة — من الجملة إلى المقال","✍️ Writing — from sentence to essay","اختر مهمة، اكتب، واضغط «افحص كتابتي» لفحص أساسي (حروف كبيرة، ترقيم، أخطاء شائعة) — ده فحص قواعد مدمج، مش تصحيح ذكاء اصطناعي. وبعدين قارن بالإجابة النموذجية.","Choose a task, write, and press “Check my writing” for basic checks (capitalisation, punctuation, common errors) — built-in rules, not AI correction. Then compare with the model answer.");
+  var h=secHead("✍️ الكتابة — من الجملة إلى المقال","✍️ Writing — from sentence to essay","اختر مهمة، اكتب، واضغط «افحص كتابتي» لفحص أساسي (حروف كبيرة، ترقيم، أخطاء شائعة) — هذا فحص قواعد مدمج، وليس تصحيحًا ذكاء اصطناعي. ثم قارن بالإجابة النموذجية.","Choose a task, write, and press “Check my writing” for basic checks (capitalisation, punctuation, common errors) — built-in rules, not AI correction. Then compare with the model answer.");
   h+='<div class="chips">'+WRITING.map(function(x,i){return '<button class="chip'+(i===writeIdx?" on":"")+'" onclick="writeIdx='+i+';RENDER.write()">'+L(x.ar,x.cat)+" "+(i%2+1)+"</button>";}).join("")+"</div>";
   h+='<div class="card"><span class="tag gold">'+L(w.ar,w.cat)+'</span><p class="en" dir="ltr" style="font-weight:800;font-size:1.12rem">'+esc(w.prompt)+"</p>"+
      '<div class="btnrow"><button class="speakbtn" '+sayAttr(w.prompt)+'>🔊 '+L("اسمع المهمة","Hear the task")+"</button>"+
@@ -1166,7 +1166,7 @@ var GRAMMAR=[
   qs:[{q:"They ___ football yesterday.",o:["play","plays","played","playing"],a:2},{q:"___ she call you last night?",o:["Do","Does","Did","Was"],a:2},{q:"I ___ my keys this morning.",o:["lose","lost","loses","losing"],a:1}]},
  {lv:"A2",title:"Comparatives & Superlatives — المقارنة والتفضيل",explain:"صفة قصيرة + er / the + est، وصفة طويلة: more / the most. استثناءات: good→better→best, bad→worse→worst.",examples:["Riyadh is bigger than my town.","This is the most interesting book.","Today is hotter than yesterday."],
   qs:[{q:"My bag is ___ than yours.",o:["heavy","heavier","heaviest","more heavy"],a:1},{q:"She is the ___ student in class.",o:["good","better","best","gooder"],a:2},{q:"English is ___ than I thought.",o:["easy","easier","easiest","more easy"],a:1}]},
- {lv:"B1",title:"Present Perfect — المضارع التام",explain:"have/has + past participle لحدث له أثر الآن أو خبرة حياتية. since + بداية، for + مدة. قارن: I lost my keys (ماضٍ) / I have lost my keys (ولسه مش لاقيها).",examples:["I have lived here since 2020.","She has just finished.","Have you ever tried sushi?","We haven't seen him for weeks."],
+ {lv:"B1",title:"Present Perfect — المضارع التام",explain:"have/has + past participle لحدث له أثر الآن أو خبرة حياتية. since + بداية، for + مدة. قارن: I lost my keys (ماضٍ) / I have lost my keys (وما زلت لا أجدها).",examples:["I have lived here since 2020.","She has just finished.","Have you ever tried sushi?","We haven't seen him for weeks."],
   qs:[{q:"I have known him ___ five years.",o:["since","for","from","at"],a:1},{q:"She ___ her homework already.",o:["finish","finished","has finished","finishing"],a:2},{q:"Have you ___ been to London?",o:["ever","never","ago","last"],a:0}]},
  {lv:"B1",title:"Conditionals 0 & 1 — الشرط",explain:"Zero للحقائق: If + present, present. First للمستقبل المحتمل: If + present, will + verb. لا تضع will بعد if مباشرة.",examples:["If you heat ice, it melts.","If it rains, we will stay home.","If you study, you will pass."],
   qs:[{q:"If you ___ hard, you will succeed.",o:["will work","work","worked","works"],a:1},{q:"If water reaches 100°C, it ___.",o:["boils","will boiled","boiled","boiling"],a:0},{q:"We will call you if we ___ time.",o:["will have","have","had","has"],a:1}]},
@@ -1236,7 +1236,7 @@ var OTHER_EXAMS=[
       {q:"Please submit the report ___ Monday.",o:["by","until to Monday","at Monday morning","in Monday"],a:0}]}
 ];
 RENDER.exams=function(){
-  var h=secHead("🏆 الامتحانات الدولية","🏆 International Exams","تدريب حقيقي على نمط كل امتحان مع Check. دي تدريبات تحضيرية، مش الامتحان الرسمي ولا درجة معتمدة.","Real practice in each exam's style with Check. These are preparation drills, not the official exam or a certified score.");
+  var h=secHead("🏆 الامتحانات الدولية","🏆 International Exams","تدريب حقيقي على نمط كل امتحان مع Check. هذه تدريبات تحضيرية، ليست الامتحان الرسمي ولا درجة معتمدة.","Real practice in each exam's style with Check. These are preparation drills, not the official exam or a certified score.");
   h+='<div class="chips">'+[["ielts","IELTS"],["step","STEP"],["others",L("TOEFL وPTE وغيرها","TOEFL, PTE & more")]].map(function(t){
     return '<button class="chip'+(examTab===t[0]?" on":"")+'" onclick="examTab=\''+t[0]+'\';RENDER.exams()">'+t[1]+"</button>";}).join("")+"</div>";
   if(examTab==="ielts"){
@@ -1329,7 +1329,7 @@ function nextJobQ(){
 /* ============ TEACHER CORNER ============ */
 var TEFL_CHAPTERS=["1. The role of the English teacher","2. How learners learn a language","3. Classroom management","4. Teaching vocabulary","5. Teaching grammar","6. Teaching listening","7. Teaching speaking","8. Teaching reading","9. Teaching writing","10. Pronunciation in the classroom","11. Lesson planning","12. Materials and technology (AI tools)","13. Assessment and feedback","14. Teaching young learners","15. Teaching exam classes (IELTS/STEP)","16. Your teaching career"];
 RENDER.teacher=function(){
-  var h=secHead("👨‍🏫 ركن المعلم — TEFL/TESOL","👨‍🏫 Teacher Corner — TEFL/TESOL","خطة كورس مصغّر من ١٦ فصلًا لمعلمي الإنجليزية، وأول درسين كاملين هنا. دي مادة تعريفية من إعداد مستر عمرو، مش شهادة معتمدة.","A 16-chapter mini-course outline for English teachers, with the first two lessons in full. Introductory material prepared by Mr. Amr, not an accredited certificate.");
+  var h=secHead("👨‍🏫 ركن المعلم — TEFL/TESOL","👨‍🏫 Teacher Corner — TEFL/TESOL","خطة كورس مصغّر من ١٦ فصلًا لمعلمي الإنجليزية، وأول درسين كاملين هنا. هذه مادة تعريفية من إعداد مستر عمرو، ليست شهادة معتمدة.","A 16-chapter mini-course outline for English teachers, with the first two lessons in full. Introductory material prepared by Mr. Amr, not an accredited certificate.");
   h+='<div class="card"><h3>'+L("فصول الكورس","Course chapters")+'</h3><ol class="en" dir="ltr" style="font-weight:700">'+
     TEFL_CHAPTERS.map(function(c){return "<li>"+esc(c.replace(/^\d+\.\s*/,""))+"</li>";}).join("")+"</ol></div>";
   h+='<details open><summary>'+L("الدرس الأول: دور معلم الإنجليزية","Lesson 1: The role of the English teacher")+"</summary>"+
@@ -2038,13 +2038,20 @@ finishPlacement=function(){
  if(n<30){alertBox("There are still "+(30-n)+" unchecked questions. Press Check beside every question first. Your attempt is autosaved.");return;}
  var score=0,bySkill={};
  PLACEMENT_SET.forEach(function(q,i){bySkill[q.skill]=bySkill[q.skill]||{ok:0,total:0};bySkill[q.skill].total++;if(peCorrect(q,placementAnswers[i])){score++;bySkill[q.skill].ok++;}});
- var lv=score<=5?"A1":score<=10?"A2":score<=15?"B1":score<=20?"B2":score<=25?"C1":"C2";
+ var rawLv=score<=5?"A1":score<=10?"A2":score<=15?"B1":score<=20?"B2":score<=25?"C1":"C2";
+ var doneKeys=Object.keys(S.done||{});
+ var hasWriting=doneKeys.some(function(k){return /^(write-|writing-|exam-write-)/.test(k);});
+ var hasSpeaking=doneKeys.some(function(k){return /^(speak-|talk-|examiner-|role-|tutor-)/.test(k);});
+ var cUnconfirmed=(rawLv==="C1"||rawLv==="C2")&&!(hasWriting&&hasSpeaking);
+ var lv=cUnconfirmed?"B2":rawLv; /* no C1/C2 judgement without writing + speaking evidence */
  /* honest range near a boundary: one or two items should not flip a level */
  var bounds=[5,10,15,20,25],levels=["A1","A2","B1","B2","C1","C2"],range="";
  bounds.forEach(function(b,i){if(Math.abs(score-b)<=1)range=levels[i]+"–"+levels[i+1];});
+ if(cUnconfirmed)range="B2+ ("+rawLv+" not confirmed)";
  S.level=lv;S.levelEstimate={level:lv,range:range||lv,score:score,of:30,
    basis:"grammar/vocabulary/reading/listening only; writing and speaking not directly measured",
-   preliminary:true,date:todayStr()};
+   preliminary:true,cUnconfirmed:cUnconfirmed,rawLevel:rawLv,
+   writingEvidence:hasWriting,speakingEvidence:hasSpeaking,date:todayStr()};
  S.scores.push({type:"Placement (preliminary)",score:score+"/30",level:range||lv,date:todayStr()});
  markDone("placement",30);save();
  var info=LEVEL_INFO[lv];
@@ -2062,6 +2069,7 @@ finishPlacement=function(){
   +'<p><b>CEFR can-do at '+lv+':</b> '+PE_CEFR_CANDO[lv]+'</p><p>'+info[3]+'</p>'
   +'<p class="sub">Based on grammar, vocabulary, reading and listening only. Writing and speaking were not directly measured here. '
   +(range?"Your score is near a level boundary, so we show a range ("+range+") instead of pretending one item decides your level. ":"")
+  +(cUnconfirmed?"<b>C1/C2 is not judged from this test alone.</b> Complete a writing task and a speaking task first; until then your working level is B2+ and "+rawLv+" remains unconfirmed. ":"")
   +'Item levels still need calibration on real learners with known levels.</p></div>';
  h+='<div class="card"><h3>Skill breakdown (this attempt)</h3>'+rows+'<p>'+weakNote+'</p></div>';
  h+='<div class="card"><div class="btnrow"><button class="btn gold" onclick="go(\'daily\')">📅 Start today\'s plan</button>'
@@ -2106,7 +2114,7 @@ RENDER.daily=function(){
     '<div class="btnrow"><button class="btn navy" onclick="'+t[3]+';go(\''+t[0]+'\')">'+L("افتح المهمة","Open task")+'</button>'+
     '<button class="btn gold" onclick="doneDaily('+i+')">✓ '+L("أنجزتها","Mark done")+"</button></div></div>";
  }).join("")+"</div>";
- h+='<div class="note teal">🔥 '+L("سلسلتك الحالية: ","Current streak: ")+"<b>"+S.streak+"</b> "+L("يوم. كمّل كل يوم ولو ١٠ دقائق بس — الاستمرارية أهم من الكمية.","days. Keep going daily, even 10 minutes — consistency beats quantity.")+"</div>";
+ h+='<div class="note teal">🔥 '+L("سلسلتك الحالية: ","Current streak: ")+"<b>"+S.streak+"</b> "+L("يوم. أكمل كل يوم ولو عشر دقائق فقط — الاستمرارية أهم من الكمية.","days. Keep going daily, even 10 minutes — consistency beats quantity.")+"</div>";
  document.getElementById("page-daily").innerHTML=h;
 };
 
@@ -2203,7 +2211,7 @@ RENDER.pron=function(){
  var q=XST.pronQ.toLowerCase();
  var pairs=PAIRS.filter(function(p){return !q||p[0].indexOf(q)>-1||p[1].indexOf(q)>-1;});
  var h=secHead("👄 النطق — أمريكي وبريطاني","👄 Pronunciation — American & British",
-  PAIRS.length+" زوجًا صوتيًا متقاربًا و"+STRESS.length+" كلمة نبر. بدّل اللهجة من فوق (🇺🇸 / 🇬🇧) وكل الأصوات تتغير. ابحث واسمع وردّد.",
+  PAIRS.length+" زوجًا صوتيًا متقاربًا و"+STRESS.length+" كلمة نبر. غيّر اللهجة من الإعدادات (🇺🇸 / 🇬🇧) وكل الأصوات تتغير. ابحث واسمع وردّد.",
   PAIRS.length+" minimal pairs and "+STRESS.length+" stress words. Switch the accent at the top (🇺🇸 / 🇬🇧). Search, listen and repeat.");
  h+='<div class="card"><label class="lab">'+L("ابحث في الأزواج","Search pairs")+'</label>'+
    '<input type="text" dir="ltr" placeholder="e.g. ship" value="'+esc(XST.pronQ)+'" oninput="XST.pronQ=this.value;XST.pronShow=24;RENDER.pron();var i=document.querySelector(\'#page-pron input\');i.focus();i.setSelectionRange(i.value.length,i.value.length)">';
@@ -2492,21 +2500,21 @@ RENDER.home=function(){
   ["grammar","🧩","#0B2455","القواعد","Grammar",c.lessons+" "+L("درسًا A1–C2","lessons A1–C2")],
   ["exams","🏆","#8a6500","الامتحانات","Exams",L("IELTS · STEP · TOEFL/PTE وغيرها","IELTS · STEP · TOEFL/PTE & more")],
   ["step","🇸🇦","#12805c","STEP","STEP",L("220 سؤالًا + 3 اختبارات موقوتة","220 questions + 3 timed mocks")],
-  ["ielts","🎓","#7b2d8b","IELTS","IELTS",L("10 اختبارات محاكاة","10 simulated mocks")],
+  ["ielts","🎓","#7b2d8b","IELTS","IELTS",L("3 نماذج أساسية للمحاكاة","3 core simulated mocks")],
   ["business","💼","#334155","الأعمال والمقابلات","Business",(c.bizPhrases+c.interviewQs)+" "+L("عبارة وسؤالًا","phrases & questions")],
   ["teacher","👨‍🏫","#5b4a8a","ركن المعلم","Teacher Corner",c.tefl+" "+L("فصل TEFL/TESOL","TEFL/TESOL chapters")],
   ["radio","📻","#a33b20","الراديو","Radio",L("محطات رسمية مباشرة","Official live stations")],
   ["progress","📈","#12805c","تقدمي","My Progress",S.xp+" XP · 🔥 "+S.streak]
  ];
- var h='<div class="hero dash"><h2>'+L("أهلًا بيك 👋","Welcome 👋")+'</h2><p>'+
-   (S.level?L("مستواك الحالي ","Your level is ")+"<b>"+S.level+"</b> — "+LEVEL_INFO[S.level][1]+". "+L("كمّل من حيث وقفت.","Continue where you left off.")
-            :L("ابدأ باختبار تحديد المستوى عشان التدريب يبقى على مستواك بالضبط.","Start with the placement test so practice matches your level exactly."))+"</p>";
+ var h='<div class="hero dash"><h2>'+L("أهلًا بك 👋","Welcome 👋")+'</h2><p>'+
+   (S.level?L("مستواك الحالي ","Your level is ")+"<b>"+S.level+"</b> — "+LEVEL_INFO[S.level][1]+". "+L("أكمل من حيث وقفت.","Continue where you left off.")
+            :L("ابدأ باختبار تحديد المستوى لكي التدريب يناسب مستواك بدقة.","Start with the placement test so practice matches your level exactly."))+"</p>";
  if(S.level){
    h+='<div class="progressbar" style="background:rgba(255,255,255,.25)"><i style="width:'+(dailyDone*25)+'%"></i></div>'+
       '<p style="margin:6px 0 0">'+L("خطة اليوم: ","Today's plan: ")+dailyDone+"/4 "+L("مهام منجزة","tasks done")+" · 🔥 "+S.streak+" "+L("يوم متتالٍ","day streak")+" · ⭐ "+S.xp+" XP</p>";
  }
  h+='<div class="btnrow">'+
-   (S.level?'<button class="btn gold" onclick="go(\'daily\')">▶️ '+L("كمّل التعلم","Continue learning")+"</button>"
+   (S.level?'<button class="btn gold" onclick="go(\'daily\')">▶️ '+L("أكمل التعلم","Continue learning")+"</button>"
            :'<button class="btn gold" onclick="go(\'placement\')">🎯 '+L("ابدأ تحديد المستوى","Start placement test")+"</button>")+
    '<button class="btn" onclick="go(\'shadow\')">🎧 '+L("شادوينج اليوم","Today's shadowing")+'</button>'+
    '<button class="speakbtn" onclick="speak(\'Welcome to Perfect English with Mr. Amr Azzam. Let us learn English together, step by step.\')">🔊 '+L("اسمع ترحيبًا","Hear a welcome")+"</button></div></div>";
@@ -2740,7 +2748,7 @@ function micRecord(btn,onResult,statusEl){
 listen=function(btn,onResult,statusEl){
  if(SR){
    var rec=new SR();rec.lang=peAccent();rec.interimResults=false;rec.maxAlternatives=1;
-   btn.classList.add("listening");var old=btn.textContent;btn.textContent="🔴 "+L("بسمعك… اتكلم دلوقتي","Listening… speak now");
+   btn.classList.add("listening");var old=btn.textContent;btn.textContent="🔴 "+L("أستمع إليك… تحدث الآن","Listening… speak now");
    rec.onresult=function(e){onResult(e.results[0][0].transcript);};
    rec.onerror=function(e){
      if(e.error==="not-allowed"||e.error==="service-not-allowed"){micShowStatus(statusEl,micDeniedHTML());}
@@ -2949,7 +2957,7 @@ function peBarError(msg){
 }
 function peRetrySpeak(){if(PE_TTS.lastText)speak(PE_TTS.lastText,PE_TTS.lastRate);}
 function peAudioGuidance(){
- return L("تأكد من الاتصال بالإنترنت وإن صوت الجهاز مش مكتوم، وجرّب تاني. لو أنت داخل معاينة واتساب أو تطبيق تاني، افتح الرابط في Chrome أو Safari الخارجي — المعاينة أحيانًا تمنع الصوت. النص مكتوب تحت.",
+ return L("تأكد من الاتصال بالإنترنت وأن صوت الجهاز ليس مكتومًا، وحاول مرة أخرى. لو أنت داخل معاينة واتساب أو تطبيق آخر، افتح الرابط في Chrome أو Safari الخارجي — المعاينة قد تمنع أحيانًا الصوت. النص مكتوب تحت.",
           "Check your internet connection and device volume, then retry. If you are inside a WhatsApp or in-app preview, open the link in external Chrome or Safari — previews sometimes block audio. The transcript is shown below.");
 }
 function peChunks(text){
@@ -3949,7 +3957,7 @@ rlPause=function(){
  _origRlPause();
  if(RL.paused){
    peBarShow('<div class="abrow"><span class="abtitle">⏸️ '+L("القراءة متوقفة مؤقتًا","Reading paused")+'</span>'+
-    '<span class="abtext">'+L("اضغط استئناف عشان تكمل من نفس الجملة.","Tap resume to continue from the same sentence.")+"</span>"+
+    '<span class="abtext">'+L("اضغط استئناف لكي تكمل من نفس الجملة.","Tap resume to continue from the same sentence.")+"</span>"+
     '<button class="abretry" onclick="rlPlay()">▶️ '+L("استئناف","Resume")+"</button>"+
     '<button class="abstop" onclick="stopSpeak()">⏹️ '+L("إيقاف","Stop")+"</button></div>",false);
  }
@@ -4255,7 +4263,7 @@ function examListen(btn){
  var rec=new SR();rec.lang=peAccent();rec.interimResults=true;rec.maxAlternatives=1;
  var seg={source:"mic",transcript:"",confidence:null,confWords:0,durationSec:0,speechSec:null,silenceSec:null,pauses:null,longPauses:null,analyser:false};
  var t0=Date.now(),stream=null,ctx=null,sampleTimer=null,silenceRun=0,heard=false,pauseCounted=false,speechSec=0,silenceSec=0,pauses=0,longPauses=0;
- btn.classList.add("listening");var old=btn.textContent;btn.textContent="🔴 "+L("بسمعك… اتكلم دلوقتي","Listening… speak now");
+ btn.classList.add("listening");var old=btn.textContent;btn.textContent="🔴 "+L("أستمع إليك… تحدث الآن","Listening… speak now");
  if(statusEl){statusEl.textContent=L("🎙️ بسجل وبحلل الصوت: المدة والسرعة والسكوت والتوقفات…","🎙️ Recording and analysing audio: duration, rate, silence and pauses…");statusEl.className="note teal";statusEl.style.display="block";}
  var AC=window.AudioContext||window.webkitAudioContext;
  if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&AC){
@@ -4761,7 +4769,7 @@ function begBuildCheck(){
  if(begBuild.picked.join(" ")===target){
   fb.innerHTML='<div class="note teal">✅ <b class="en">'+esc(target)+'.</b> <button class="speakbtn" '+sayAttr(target+".")+'>🔊</button></div>';
   begAward("build-"+begBuild.i,5);
- }else fb.innerHTML='<div class="note">❌ '+L("لسه مش مظبوطة، رتّبها تاني.","Not yet, try the order again.")+'</div>';
+ }else fb.innerHTML='<div class="note">❌ '+L("ليست صحيحة بعد، رتّبها مرة أخرى.","Not yet, try the order again.")+'</div>';
 }
 function begNewMatch(){
  var pool=BEG_DATA.w3.concat(BEG_DATA.w4).concat(BEG_DATA.w5).slice().sort(function(){return Math.random()-.5;}).slice(0,6);
@@ -5483,7 +5491,7 @@ function loseHeart(){
  var g=gEnsure();
  if(!g.heartsOn)return;
  if(g.hearts>0){g.hearts--;if(g.hearts===4)g.heartTs=Date.now();save();}
- if(g.hearts===0)alertBox(L("💔 خلصت القلوب! التعلم الأساسي مفتوح دائمًا — راجع أخطاءك عشان تسترجع قلبًا، أو اشترِ تعبئة بالجواهر، أو استنى التعبئة التلقائية (قلب كل ٣٠ دقيقة).",
+ if(g.hearts===0)alertBox(L("💔 انتهت القلوب! التعلم الأساسي مفتوح دائمًا — راجع أخطاءك لكي تسترجع قلبًا، أو اشترِ تعبئة بالجواهر، أو انتظر التعبئة التلقائية (قلب كل ٣٠ دقيقة).",
    "💔 Out of hearts! Core learning stays open — review mistakes to earn a heart back, buy a refill with gems, or wait for auto-refill (1 per 30 min)."));
 }
 function gainHeart(){var g=gEnsure();if(g.hearts<5){g.hearts++;save();}}
@@ -5506,7 +5514,7 @@ touchStreak=function(){
  var y2=new Date(Date.now()-2*864e5),y2s=dayKey(y2);
  if(S.lastDay===y2s&&g.freeze>0&&S.streak>0){
    g.freeze--;S.streak=S.streak+1;S.lastDay=t;save();
-   alertBox(L("🧊 تجميد السلسلة حمى سلسلتك! فاتك يوم والسلسلة كمّلت: ","🧊 Streak freeze saved your streak! You missed a day and it continues: ")+S.streak+" 🔥");
+   alertBox(L("🧊 تجميد السلسلة حمى سلسلتك! فاتك يوم والسلسلة أكملت: ","🧊 Streak freeze saved your streak! You missed a day and it continues: ")+S.streak+" 🔥");
    return;
  }
  _origTouch();
@@ -5635,7 +5643,7 @@ function viewPath(g){
  document.getElementById("peGBody").innerHTML=h;
 }
 window.peGNode=function(page,need){
- if(S.xp<need){alertBox(L("🔒 العقدة دي تُفتح عند ","🔒 This node unlocks at ")+need+" XP. "+L("عندك الآن ","You have ")+S.xp+" XP — "+L("العب واجمع نقاطًا!","play games to earn more!"));return;}
+ if(S.xp<need){alertBox(L("🔒 هذه العقدة تُفتح عند ","🔒 This node unlocks at ")+need+" XP. "+L("لديك الآن ","You have ")+S.xp+" XP — "+L("العب واجمع نقاطًا!","play games to earn more!"));return;}
  go(page);
 };
 window.peGHeartsToggle=function(){var g=gEnsure();g.heartsOn=!g.heartsOn;save();RENDER.path();};
@@ -5972,7 +5980,7 @@ window.peGLsCheck=function(){
    fb.innerHTML='<p class="note">🎉 '+L("صح! +10 XP — الجملة: ","Correct! +10 XP — ")+'<span class="en" dir="ltr">'+esc(_ls.sent)+'</span></p>';
  }else{
    g.stats.wrong++;save();loseHeart();logMistake(_ls.sent,_ls.sent);
-   fb.innerHTML='<p class="note">❌ '+L("مش بالضبط. اسمع تاني وجرّب — الجملة دخلت مراجعة أخطائك.","Not quite. Listen again and retry — added to mistake review.")+'</p>';
+   fb.innerHTML='<p class="note">❌ '+L("ليست دقيقة تمامًا. استمع مرة أخرى وحاول — الجملة دخلت مراجعة أخطائك.","Not quite. Listen again and retry — added to mistake review.")+'</p>';
  }
  checkBadges();
 };
@@ -5981,7 +5989,7 @@ var _sp=null;
 function gameSpeak(g){
  var sent=shadowSentence();_sp={sent:sent};
  gameShell("🎤 كرّر وقيّم نطقك","🎤 Speaking Repeat",
-  '<p class="sub">'+L("اسمع الجملة وكرّرها بالميكروفون، أو اكتبها لو الميكروفون مش متاح.","Listen and repeat by microphone, or type it if the mic is unavailable.")+'</p>'
+  '<p class="sub">'+L("اسمع الجملة وكرّرها بالميكروفون، أو اكتبها إذا لم يكن الميكروفون متاحًا.","Listen and repeat by microphone, or type it if the mic is unavailable.")+'</p>'
   +'<div class="peQuest"><div class="en" dir="ltr" style="text-align:left;font-weight:800;font-size:1.15rem">'+esc(sent)+'</div></div>'
   +'<div class="btnrow"><button class="speakbtn" onclick="speak(\''+esc(sent).replace(/'/g,"\\'")+'\',0.85)">🔊 '+L("اسمع","Listen")+'</button>'
   +'<button class="btn gold" id="spMic" onclick="peGSpMic(this)">🎙️ '+L("اتكلم","Speak")+'</button></div>'
@@ -7022,7 +7030,7 @@ window.tkMic=function(p,btn){listen(btn,function(t){document.getElementById("tk-
 window.tkFlash=function(p,i,btn){var c=TK[p].cards[i];btn.innerHTML="<b>"+esc(c[1])+"</b>";speak(c[1],0.9);tkDone(p,3);};
 window.tkWord=function(p,w,btn){var d=TK[p].defs[w]||"";speak(w,0.85);document.getElementById("tk-out-"+p).innerHTML="🔤 <b>"+esc(w)+"</b>"+(d?" — "+esc(d):"");if(window.srsAdd)srsAdd(w,"word",d);};
 window.tkCheck=function(p,i,box){var st=tkState(p);st["c"+i]=box.checked;save();var all=TK[p].items.every(function(_,j){return st["c"+j];});if(all)tkDone(p,10);};
-window.tkChecklistDone=function(p,btn){var st=tkState(p),done=TK[p].items.filter(function(_,j){return st["c"+j];}).length,total=TK[p].items.length;save();var o=document.getElementById("tk-out-"+p);if(done===total){tkDone(p,10);o.innerHTML="🎉 "+L("أحسنت! أكملت كل المهام وحصلت على +10 XP.","Well done! You completed every task and earned +10 XP.");btn.textContent="🎉 "+L("اكتملت المهام","Tasks complete");}else{o.innerHTML="💾 "+L("اتحفظ تقدمك: ","Progress saved: ")+done+"/"+total+" — "+L("كمّل الباقي لتحصل على +10 XP.","finish the rest to earn +10 XP.");}};
+window.tkChecklistDone=function(p,btn){var st=tkState(p),done=TK[p].items.filter(function(_,j){return st["c"+j];}).length,total=TK[p].items.length;save();var o=document.getElementById("tk-out-"+p);if(done===total){tkDone(p,10);o.innerHTML="🎉 "+L("أحسنت! أكملت كل المهام وحصلت على +10 XP.","Well done! You completed every task and earned +10 XP.");btn.textContent="🎉 "+L("اكتملت المهام","Tasks complete");}else{o.innerHTML="💾 "+L("حُفظ تقدمك: ","Progress saved: ")+done+"/"+total+" — "+L("أكمل الباقي لتحصل على +10 XP.","finish the rest to earn +10 XP.");}};
 var adapt={lvl:1,score:0,n:0};
 var AQ=[["I ___ a student.",["am","is","are"],0],["She ___ yesterday.",["go","went","gone"],1],["If it rains, we ___ at home.",["stay","stays","stayed yesterday"],0],["The book ___ by Sara.",["wrote","was written","writing"],1],["Hardly ___ he arrived when it rained.",["had","has","have"],0]];
 window.tkAdapt=function(i,btn){var q=AQ[Math.min(adapt.lvl-1,AQ.length-1)],ok=i===q[2];adapt.n++;if(ok){adapt.score++;adapt.lvl=Math.min(5,adapt.lvl+1);}else adapt.lvl=Math.max(1,adapt.lvl-1);var o=document.getElementById("tk-out-placement");o.innerHTML=(ok?"✅":"❌")+" "+L("المستوى التكيفي","Adaptive level")+": "+adapt.lvl+" · "+adapt.score+"/"+adapt.n;setTimeout(function(){var el=document.getElementById("tk-body-placement");if(el)el.innerHTML=tkBody("placement");},700);if(adapt.n>=5)tkDone("placement",8);};
@@ -8945,7 +8953,7 @@ window.gtSubmit=function(){var e=GT.errors[GT.idx];if(!e)return;
  var v=document.getElementById("gt-fix").value.trim().toLowerCase().replace(/\s+/g," ");
  var ok=v===e.correction.toLowerCase();
  if(ok){GT.fixed[GT.idx]=true;GT.msg="✅ "+L("صح! أحسنت.","Correct! Well done.");try{S.xp=(S.xp||0)+5;save();}catch(x){}}
- else GT.msg="❌ "+L("لسه مش صح — راجع التلميح أو اضغط «شوف الإجابة».","Not yet — check the hint or tap “See the answer”.");
+ else GT.msg="❌ "+L("ليست صحيحة بعد — راجع التلميح أو اضغط «اعرض الإجابة».","Not yet — check the hint or tap “See the answer”.");
  RENDER.grammartutor();};
 window.gtSaveFeedback=function(){var e=GT.errors[GT.idx];if(!e)return;
  S.gtSaved=S.gtSaved||[];var item={original:e.original,correction:e.correction,type:e.type,why:e.why,at:Date.now()};
@@ -8960,7 +8968,7 @@ RENDER.grammartutor=function(){var el=document.getElementById("page-grammartutor
  var ctx="";if(e){var a=Math.max(0,e.start-28),b=Math.min(GT.text.length,e.end+28);
   ctx=esc((a>0?"…":"")+GT.text.slice(a,e.start))+' <input id="gt-fix" aria-label="Your correction" value="'+esc(GT.revealed[GT.idx]?e.correction:"")+'" style="font:inherit;font-weight:700;border:0;border-bottom:3px solid #F5B800;background:#fffbe6;padding:2px 6px;width:150px;max-width:55%"> '+esc(GT.text.slice(e.end,b)+(b<GT.text.length?"…":""));}
  el.innerHTML='<div class="card"><h2>📝 Grammar Tutor — '+L("مدرب القواعد","Grammar Tutor")+'</h2>'
- +'<p>'+L("اكتب فقرة إنجليزية وحلّلها: هنلون الأخطاء حسب نوعها، وتصلحها واحدًا واحدًا بنفسك. فحص قواعدي تدريبي على الجهاز — مش بديل عن تصحيح المعلم.","Write an English paragraph and analyse it: errors are highlighted by type and you fix them one by one. On-device training check — not a substitute for teacher correction.")+'</p>'
+ +'<p>'+L("اكتب فقرة إنجليزية وحلّلها: سنلوّن الأخطاء حسب نوعها، وتصححها واحدًا واحدًا بنفسك. فحص قواعدي تدريبي على الجهاز — ليس بديلًا عن تصحيح المعلم.","Write an English paragraph and analyse it: errors are highlighted by type and you fix them one by one. On-device training check — not a substitute for teacher correction.")+'</p>'
  +'<label for="gt-input"><b>'+L("نصك بالإنجليزية","Your English text")+'</b></label>'
  +'<textarea id="gt-input" rows="5" dir="ltr" style="width:100%;box-sizing:border-box;font:inherit;padding:10px;border-radius:10px;border:2px solid #d7e0f2">'+esc(GT.text||SAMPLE)+'</textarea>'
  +'<p><button class="btn navy" onclick="gtAnalyze()">🔍 '+L("حلّل النص","Analyse")+'</button> '
@@ -8975,13 +8983,13 @@ RENDER.grammartutor=function(){var el=document.getElementById("page-grammartutor
    +'<p dir="ltr" style="font-size:1.1em;line-height:2">'+ctx+'</p>'
    +(GT.msg?'<p role="status">'+GT.msg+'</p>':"")
    +'<p><button class="btn" onclick="gtSaveFeedback()">🔖 '+L("احفظ الملاحظة","Save this feedback")+'</button> '
-   +'<button class="btn" onclick="gtSee()">👀 '+L("شوف الإجابة","See the answer")+'</button> '
+   +'<button class="btn" onclick="gtSee()">👀 '+L("اعرض الإجابة","See the answer")+'</button> '
    +'<button class="btn navy" onclick="gtSubmit()">✔ Submit</button></p>'
    +'<p style="text-align:center"><button class="btn" onclick="gtMove(-1)" '+(GT.idx===0?"disabled":"")+'>← '+L("السابق","Prev")+'</button> <b>'+(GT.idx+1)+' / '+total+'</b> '
    +'<button class="btn" onclick="gtMove(1)" '+(GT.idx===total-1?"disabled":"")+'>'+L("التالي","Next")+' →</button></p></div>':"")
-  +'<div class="card" style="margin:10px 0"><p>● <b>Estimated Score</b> — '+L("تقدير تدريبي فقط، مش درجة رسمية.","training estimate only, not an official score.")+'</p>'
+  +'<div class="card" style="margin:10px 0"><p>● <b>Estimated Score</b> — '+L("تقدير تدريبي فقط، ليست درجة رسمية.","training estimate only, not an official score.")+'</p>'
   +'<p>'+L("درجتك التقديرية الآن","Your estimated score now")+': <b style="color:#0B2455;font-size:1.3em">'+sc.now[0]+' ~ '+sc.now[1]+'</b></p>'
-  +'<p>'+L("بعد إصلاح كل الأخطاء دي هتبقى تقريبًا","After fixing all of these, your score will be about")+': <b style="color:#17A9B8;font-size:1.5em">'+sc.after[0]+' ~ '+sc.after[1]+'</b></p>'
+  +'<p>'+L("بعد إصلاح كل الأخطاء ستصبح تقريبًا","After fixing all of these, your score will be about")+': <b style="color:#17A9B8;font-size:1.5em">'+sc.after[0]+' ~ '+sc.after[1]+'</b></p>'
   +'<p>'+L("اتصلح","Fixed")+': <b>'+Object.keys(GT.fixed).length+' / '+total+'</b> · 🔁 '+L("وسوم الأخطاء أُضيفت للمراجعة المتباعدة.","Error tags added to spaced review.")+'</p></div>'
   :GT.text?'<p>✅ '+L("مفيش أخطاء من الأنواع اللي بنفحصها — جرّب نصًا أطول أو اطلب مراجعة المعلم.","No errors of the types we check — try a longer text or ask your teacher to review.")+'</p>':"")
  +'</div>';};
@@ -10327,6 +10335,138 @@ var b=document.createElement("button");b.id="nav-gates";b.textContent="🚦 Qual
 b.onclick=function(){go("gates");};nav.appendChild(b);
 var s=document.createElement("section");s.className="page";s.id="page-gates";main.appendChild(s);}}
 if(location.hash.indexOf("#gates")===0){go("gates");if(location.hash.indexOf("release1")>0)setTimeout(function(){var t=document.getElementById("release1-checklist");if(t)t.scrollIntoView();},600);}
+})();
+
+</script>
+<script>
+/* ===== Improvements: trust, journey, settings, Arabic-speaker focus =====
+   Simplified MSA in Arabic UI. Placement items carry skill + CEFR +
+   pilot status; C1/C2 requires writing and speaking evidence (see
+   placement-expanded.js). Accounts/PWA/teacher dashboard are planned,
+   not live. IELTS and STEP practice here is unofficial training. */
+(function(){
+"use strict";
+var LEVELS=["A1","A2","B1","B2","C1","C2"];
+if(typeof PLACEMENT_BANK!=="undefined"){
+  PLACEMENT_BANK.forEach(function(q,i){
+    q.id=q.id||("PE-PL-"+String(i+1).padStart(3,"0"));
+    q.cefr=q.cefr||LEVELS[Math.min(5,Math.max(0,(q.lv||3)-1))];
+    q.skill=q.skill||"Grammar";
+    q.pilotStatus=q.pilotStatus||"needs-real-learner-calibration";
+    q.calibration="Teacher estimate against CEFR descriptors; pilot with real learners before reliability claims.";
+  });
+}
+window.PE_PLACEMENT_AUDIT=function(){
+  var bank=(typeof PLACEMENT_BANK!=="undefined")?PLACEMENT_BANK:[];
+  return {total:bank.length,
+    missingSkill:bank.filter(function(q){return !q.skill;}).length,
+    missingCefr:bank.filter(function(q){return !q.cefr;}).length,
+    bySkill:bank.reduce(function(a,q){a[q.skill]=(a[q.skill]||0)+1;return a;},{}),
+    byCefr:bank.reduce(function(a,q){a[q.cefr]=(a[q.cefr]||0)+1;return a;},{}),
+    pilot:"30-50 learners for one month; measure improvement and return rate before expansion or freemium pricing."};
+};
+window.PE_CONTACT={whatsapp:"056 450 150 5",type:"confirm-whatsapp-business",
+  note:"Use a dedicated WhatsApp Business number for learner feedback instead of a personal number; replace this number when the business line is ready."};
+window.PE_ROADMAP_STATUS={
+  availableNow:["placement preliminary estimate","15-minute daily plan","progress on this device","Arabic-speaker p/b and literal-translation practice"],
+  plannedNotLive:["accounts and cloud sync","offline PWA install","teacher dashboard","freemium subscription"],
+  privacy:"Progress is stored on this device. Publish a privacy policy before accounts, especially if children use the app; collect the minimum data and obtain guardian consent where required.",
+  exams:"IELTS and STEP sections are unofficial training practice, not official tests or certified scores, unless formal accreditation is obtained.",
+  pilot:"Pilot with 30-50 learners for one month. Measure learning gain, completion, and return rate; expand only after the pilot."
+};
+/* Lazy by section: pages render only when opened (go()), audio is fetched
+   on tap. The single-file build stays for offline/WhatsApp resilience;
+   splitting into per-section files is the next performance step. */
+window.PE_PERFORMANCE={lazySections:true,audioOnTap:true,
+  note:"Sections render on demand. For WhatsApp preview problems, open the link in Chrome or Safari."};
+
+/* ---- Settings page: declutter the header ---- */
+function ensureSettings(){
+  if(!PAGES.some(function(p){return p[0]==="settings";})){
+    PAGES.push(["settings","⚙️","الإعدادات","Settings"]);
+    var nav=document.getElementById("nav"),main=document.getElementById("main");
+    if(nav){var b=document.createElement("button");b.id="nav-settings";
+      b.textContent="⚙️ "+L("الإعدادات","Settings");b.onclick=function(){go("settings");};nav.appendChild(b);}
+    if(main){var s=document.createElement("section");s.className="page";s.id="page-settings";main.appendChild(s);}
+  }
+  var ctrl=document.querySelector(".hctrl");
+  if(ctrl)ctrl.style.display="none";
+  var bar=document.getElementById("mapBar");
+  if(bar&&!document.getElementById("settingsBtn")){
+    var btn=document.createElement("button");btn.id="settingsBtn";
+    btn.textContent="⚙️ "+L("الإعدادات","Settings");
+    btn.setAttribute("aria-label",L("فتح الإعدادات","Open settings"));
+    btn.onclick=function(){go("settings");};bar.appendChild(btn);
+  }
+}
+RENDER.settings=function(){
+  ensureSettings();
+  var audit=window.PE_PLACEMENT_AUDIT();
+  var h=secHead("⚙️ الإعدادات","⚙️ Settings",
+    "لغة الواجهة واللهجة والخصوصية وحالة الميزات في مكان واحد.",
+    "Interface language, accent, privacy and feature status in one place.");
+  h+='<div class="card"><h3>'+L("لغة الواجهة","Interface language")+'</h3><div class="btnrow">'
+    +'<button class="btn '+(S.lang==="ar"?"gold":"ghost")+'" onclick="setLang(\'ar\')">العربية</button>'
+    +'<button class="btn '+(S.lang==="en"?"gold":"ghost")+'" onclick="setLang(\'en\')">English</button></div>'
+    +'<h3>'+L("لهجة النطق","Pronunciation accent")+'</h3><div class="btnrow">'
+    +'<button class="btn '+(S.accent==="en-US"?"gold":"ghost")+'" onclick="setAccent(\'en-US\')">🇺🇸 American</button>'
+    +'<button class="btn '+(S.accent==="en-GB"?"gold":"ghost")+'" onclick="setAccent(\'en-GB\')">🇬🇧 British</button></div>'
+    +'<p class="sub">'+L("المستوى: ","Level: ")+(S.level||"—")+" · ⭐ "+S.xp+" XP · 🔥 "+S.streak+"</p></div>";
+  h+='<div class="card"><h3>'+L("الخصوصية والتواصل","Privacy and contact")+'</h3><p>'
+    +L("يُحفظ تقدمك على هذا الجهاز فقط في الوقت الحالي. قبل إضافة الحسابات سننشر سياسة خصوصية واضحة، خاصة إذا كان بين المستخدمين أطفال، مع جمع أقل قدر ممكن من البيانات وموافقة ولي الأمر عند الحاجة.",
+       "Your progress is stored on this device only for now. Before accounts are added, a clear privacy policy will be published, especially if children use the app, with minimum data and guardian consent where required.")
+    +'</p><p>'+L("للملاحظات يُفضّل استخدام رقم واتساب أعمال مخصص بدلًا من الرقم الشخصي. الرقم الحالي للتواصل: ",
+       "For feedback, a dedicated WhatsApp Business number is preferred instead of a personal number. Current contact: ")
+    +'<b dir="ltr">'+PE_CONTACT.whatsapp+'</b></p></div>';
+  h+='<div class="card"><h3>'+L("ما هو متاح الآن وما هو مخطط","Available now and planned")+'</h3>'
+    +'<p>✅ '+L("متاح: تحديد مستوى أولي، خطة يومية من 15 دقيقة، قياس التقدم على الجهاز، تدريب الناطقين بالعربية على p/b وأخطاء الترجمة الحرفية.",
+       "Available: preliminary placement, 15-minute daily plan, on-device progress, Arabic-speaker p/b and literal-translation practice.")+'</p>'
+    +'<p>🟡 '+L("مخطط وليس متاحًا بعد: الحسابات والمزامنة، التشغيل دون إنترنت PWA، لوحة المعلم، الاشتراك المدفوع.",
+       "Planned, not live yet: accounts and sync, offline PWA, teacher dashboard, paid subscription.")+'</p>'
+    +'<p>📌 '+L("تدريبات IELTS وSTEP هنا تدريب غير رسمي، وليست اختبارات رسمية أو درجات معتمدة ما لم يوجد اعتماد رسمي.",
+       "IELTS and STEP practice here is unofficial training, not official tests or certified scores unless formal accreditation exists.")+'</p>'
+    +'<p>🧪 '+L("خطة التجربة: اختبار التطبيق مع 30 إلى 50 طالبًا لمدة شهر، وقياس التحسن ونسبة العودة، ثم التوسع بنموذج مجاني مع اشتراك.",
+       "Pilot plan: test with 30-50 learners for one month, measure improvement and return rate, then expand with a freemium model.")+'</p></div>';
+  h+='<div class="card"><h3>'+L("تدقيق بنك تحديد المستوى","Placement bank audit")+'</h3><p>'
+    +audit.total+" "+L("سؤالًا، ولكل سؤال مهارة ومستوى CEFR وحالة معايرة. لا يُحكم بمستوى C1 أو C2 دون تقييم الكتابة والتحدث.",
+       "questions, each with a skill, CEFR level and calibration status. C1/C2 is not judged without writing and speaking assessment.")
+    +'</p><p class="sub" dir="ltr">'+esc(JSON.stringify(audit.bySkill))+" · "+esc(JSON.stringify(audit.byCefr))+'</p></div>';
+  document.getElementById("page-settings").innerHTML=h;
+};
+
+/* ---- Home: today plan is the main action + Arabic-speaker focus ---- */
+var _home=RENDER.home;
+RENDER.home=function(){
+  ensureSettings();
+  _home();
+  var page=document.getElementById("page-home");if(!page)return;
+  var today=todayStr();
+  var dailyDone=[0,1,2,3].filter(function(i){return S.done["daily-"+today+"-"+i];}).length;
+  var mainAction=S.level
+    ?'<button class="btn gold" style="font-size:1.15rem" onclick="go(\'daily\')">📅 '+L("خطة اليوم — 15 دقيقة","Today's plan — 15 minutes")+" ("+dailyDone+"/4)</button>"
+    :'<button class="btn gold" style="font-size:1.15rem" onclick="go(\'placement\')">🎯 '+L("ابدأ باختبار تحديد المستوى","Start with the placement test")+"</button>";
+  var card='<div class="card" style="border:3px solid var(--gold)">'
+    +'<h3>'+L("مسارك اليوم","Your path today")+'</h3>'
+    +'<p>1️⃣ '+L("اعرف مستواك","Know your level")+" ← 2️⃣ "+L("تدرّب 15 دقيقة يوميًا","Practise 15 minutes daily")
+    +" ← 3️⃣ "+L("قِس تقدمك","Measure your progress")+'</p>'
+    +'<div class="btnrow">'+mainAction
+    +'<button class="btn navy" onclick="go(\'progress\')">📈 '+L("قياس التقدم","Measure progress")+"</button></div></div>";
+  var pairs=[["park","bark"],["pear","bear"],["pat","bat"],["pig","big"],["cap","cab"]];
+  var arabic='<div class="card"><h3>🇸🇦 '+L("إنجليزية للناطقين بالعربية","English for Arabic speakers")+'</h3>'
+    +'<p><b>p / b:</b> '+L("صوت p يخرج مع دفعة هواء، وصوت b بلا دفعة قوية. استمع وقارن:",
+       "p is released with a puff of air; b has no strong puff. Listen and compare:")+'</p>'
+    +'<div class="btnrow" dir="ltr">'+pairs.map(function(pr){
+        return '<button class="speakbtn" onclick="speak(\''+pr[0]+'. '+pr[1]+'.\')">🔊 '+pr[0]+" / "+pr[1]+"</button>";}).join("")+"</div>"
+    +'<p><b>'+L("أخطاء الترجمة الحرفية:","Literal-translation traps:")+'</b></p><ul>'
+    +'<li dir="ltr">I have 20 years. ✗ → <b>I am 20 years old.</b> ✓</li>'
+    +'<li dir="ltr">Open the light. ✗ → <b>Turn on the light.</b> ✓</li>'
+    +'<li dir="ltr">I am agree. ✗ → <b>I agree.</b> ✓</li>'
+    +'<li dir="ltr">Make a photo. ✗ → <b>Take a photo.</b> ✓</li></ul>'
+    +'<div class="btnrow"><button class="btn" onclick="go(\'pron\')">👄 '+L("تدريب النطق","Pronunciation practice")
+    +'</button><button class="btn ghost" onclick="go(\'settings\')">⚙️ '+L("الإعدادات والخصوصية","Settings and privacy")+"</button></div></div>";
+  page.insertAdjacentHTML("afterbegin",card+arabic);
+};
+ensureSettings();
 })();
 </script>
 </body>
