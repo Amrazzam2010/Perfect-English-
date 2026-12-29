@@ -9319,5 +9319,200 @@ var s=document.createElement("section");s.className="page";s.id="page-aipolicy";
 if(location.hash.indexOf("#aipolicy")===0){go("aipolicy");}
 })();
 </script>
+<script>
+/* KPI dashboard + Global requirements (day 1) + Global MVP Release 1.
+   Success is NOT measured by pages or question counts. Targets are set
+   only after a real usage baseline — no invented success percentages.
+   Local KPIs use this device/profile data; cohort KPIs stay pending
+   until cloud accounts/analytics are live. */
+(function(){"use strict";window.RENDER=window.RENDER||{};
+function esc2(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function card(t,b){return '<div class="card" style="margin:8px 0"><h4>'+t+'</h4>'+b+'</div>';}
+function badge(local){return local
+ ?'<span style="background:#e7f6ee;color:#0b6b3a;border-radius:999px;padding:2px 10px;font-size:.85em">🟢 '+L("قابل للقياس محليًا الآن","Measurable locally now")+'</span>'
+ :'<span style="background:#fff4d6;color:#8a5a00;border-radius:999px;padding:2px 10px;font-size:.85em">🟡 '+L("بانتظار السحابة/المعايرة","Pending cloud/calibration")+'</span>';}
+function kpiRows(){
+ var e=(window.S&&S.evidence)||{};
+ var gain=(e.pre&&e.post)?((e.post.total-e.pre.total>0?"+":"")+(e.post.total-e.pre.total)+"% ("+e.pre.total+"% ← "+e.post.total+"%)")
+   :L("لا خط أساس بعد — ابدأ مهمة قبل/بعد في الرئيسية","No baseline yet — start the pre/post task on Home");
+ var tasks=Object.keys((window.S&&S.done)||{}).length;
+ var days=(window.S&&S.insights&&S.insights.days)||{};
+ var active=0;for(var i=0;i<7;i++){var d=new Date(Date.now()-i*86400000).toISOString().slice(0,10);if(days[d])active++;}
+ var snaps=(window.S&&S.pli&&S.pli.snapshots)||[];
+ var speak=L("لقطة واحدة على الأقل بعد أسبوع للمقارنة","Needs a second weekly snapshot to compare");
+ if(snaps.length>=2){var a=snaps[0].skills||{},b=snaps[snaps.length-1].skills||{};
+  if(a.speaking!=null&&b.speaking!=null)speak=(b.speaking-a.speaking>0?"+":"")+(b.speaking-a.speaking)+"% ("+a.speaking+"% ← "+b.speaking+"%)";}
+ return [
+ ["📈","Learning Gain","التحسن الفعلي في المهارات",true,gain,
+  L("مهمتا قبل/بعد متوازيتان + لقطات أسبوعية؛ الهدف بعد خط أساس حقيقي من مستخدمين فعليين.","Parallel pre/post tasks + weekly snapshots; target set after a real-user baseline.")],
+ ["✅","Completion Rate","إتمام الدورات",false,
+  tasks+" "+L("مهام منجزة على هذا الجهاز","tasks completed on this device"),
+  L("النسبة تحتاج مقامًا محددًا (دورة/مسار) وبيانات مجموعة — تُحسب سحابيًا بعد تعريف المسارات.","A rate needs a defined denominator (course/path) and cohort data — computed in cloud once paths are defined.")],
+ ["👥","Weekly Active Learners","المستخدمون النشطون أسبوعيًا",false,
+  active+"/7 "+L("أيام نشطة لهذا الملف على هذا الجهاز فقط","active days for this profile on this device only"),
+  L("عدد المتعلمين النشطين الحقيقي يحتاج حسابات سحابية وتحليلات — لا يُستنتج من جهاز واحد.","True active-learner counts need cloud accounts and analytics — never inferred from one device.")],
+ ["🗣️","Speaking Improvement","تطور الأداء الشفهي",true,speak,
+  L("من لقطات مهارة التحدث الأسبوعية وتدريبات المعلم الصوتي؛ تقدير تدريبي لا درجة رسمية.","From weekly speaking snapshots and voice-tutor practice; training estimate, not an official score.")],
+ ["⚖️","Assessment Reliability","موثوقية التقييم",false,
+  L("غير مُدّعاة بعد","Not claimed yet"),
+  L("تُقاس باتفاق مقيّمين بشريين مستقلين ومعايرة إحصائية قبل أي رقم موثوقية.","Measured by independent human-rater agreement and statistical calibration before any reliability figure.")],
+ ["👨‍🏫","Teacher Adoption","استخدام المعلمين",false,
+  L("بانتظار بوابة المعلم السحابية","Pending the cloud Teacher Portal"),
+  L("معلمون نشطون، فصول، تعيينات وتقارير — بعد تفعيل الحسابات والفصول.","Active teachers, classes, assignments and reports — after accounts/classes go live.")],
+ ["🔁","Student Retention","استمرار الطلاب",false,
+  "🔥 "+((window.S&&S.streak)||0)+" "+L("يوم متتالٍ لهذا الملف","day streak for this profile"),
+  L("الاحتفاظ بالمجموعة (أسبوع/شهر) يحتاج حسابات سحابية؛ السلسلة المحلية مؤشر فردي فقط.","Cohort retention (week/month) needs cloud accounts; the local streak is an individual signal only.")],
+ ["⚡","Platform Performance","سرعة المنصة واستقرارها",true,
+  L("فحص حي على جهازك في صفحة سياسة التقييم","Live self-check on your device in AI Policy & Testing"),
+  L("زمن تحميل وأخطاء وتوفر عبر الأجهزة تُرصد سحابيًا (مراقبة) بعد النشر.","Load time, errors and uptime across devices are monitored in cloud after deployment.")]];
+}
+RENDER.kpi=function(){var el=document.getElementById("page-kpi");if(!el)return;
+ el.innerHTML='<div class="card"><h2>📊 '+L("كيف نقيس نجاح Perfect English؟","How do we measure Perfect English success?")+'</h2>'
+ +'<p><b>'+L("لا نقيس النجاح بعدد الصفحات أو عدد الأسئلة.","We do not measure success by number of pages or questions.")+'</b> '
+ +L("نقيسه بتحسن الطالب الفعلي، واستمراره، وموثوقية التقييم، واعتماد المعلمين، وأداء المنصة.","We measure it by real student improvement, retention, assessment reliability, teacher adoption and platform performance.")+'</p>'
+ +'<p><b>⛔ '+L("الأهداف الأولية توضع بعد جمع بيانات استخدام فعلية وخط أساس حقيقي — لا نخترع نسب نجاح قبل وجود خط أساس.","Initial targets are set after collecting real usage data and a true baseline — we do not invent success percentages before a baseline exists.")+'</b></p>'
+ +kpiRows().map(function(r){return card(r[0]+" "+r[1]+" — "+r[2]+" "+badge(r[3]),
+   '<p style="font-size:1.15em"><b>'+esc2(r[4])+'</b></p><p class="sub">'+r[5]+'</p>'
+   +'<p class="sub">🎯 '+L("الهدف: يُحدد بعد خط الأساس الفعلي","Target: set after the real baseline")+'</p>');}).join("")
+ +'<div class="btnrow"><button class="btn" onclick="go(\'home\')">'+L("مهمة قبل/بعد في الرئيسية","Pre/post task on Home")+'</button>'
+ +'<button class="btn navy" onclick="go(\'aipolicy\')">'+L("سياسة التقييم والفحص الحي","AI policy & live check")+'</button>'
+ +'<button class="btn navy" onclick="go(\'insights\')">'+L("رؤى التعلم","Learning Insights")+'</button></div></div>';};
+/* ---- Global requirements from day 1 ---- */
+var GLOBAL=[
+["🛡️","Privacy & Minors — الخصوصية والقُصّر",[
+ L("موافقة العمر: تحقق عمر وموافقة ولي أمر حيث يلزم قانونًا قبل جمع بيانات قاصر.","Age consent: age check and parental consent where legally required before collecting a minor's data."),
+ L("صلاحيات المعلم وولي الأمر: كلٌّ يرى نطاقه فقط (فصله/ابنه)، بلا وصول لبيانات غيره.","Teacher & parent permissions: each sees only their scope (their class / their child), never others' data."),
+ L("الاحتفاظ والحذف: مدد احتفاظ معلنة، وحذف كامل للحساب والبيانات عند الطلب أو انتهاء الغرض.","Retention & deletion: published retention periods, full account/data deletion on request or when purpose ends."),
+ L("حماية الصوت: التسجيلات بيانات حساسة — تشفير، وصول مقيد، وحذف تلقائي بعد الغرض التعليمي.","Voice protection: recordings are sensitive data — encryption, restricted access, auto-deletion after the learning purpose."),
+ L("⛔ لا تدريب نماذج على بيانات الطلاب من غير أساس قانوني وموافقة صريحة منفصلة.","⛔ No model training on student data without a legal basis and separate explicit consent.")]],
+["♿","WCAG 2.2 AA — إمكانية الوصول",[
+ L("لوحة مفاتيح كاملة: تنقل وتركيز مرئي لكل عنصر تفاعلي.","Full keyboard access: navigation and visible focus for every interactive element."),
+ L("تباين ألوان AA للنصوص والعناصر، ولا معلومة باللون وحده.","AA colour contrast for text and components; no information by colour alone."),
+ L("قارئات شاشة: عناوين وتسميات وaria-live للنتائج والتغذية الراجعة.","Screen readers: headings, labels and aria-live for results and feedback."),
+ L("أهداف لمس ≥44px ومسافات آمنة، وتقليل حركة عند طلب النظام.","Touch targets ≥44px with safe spacing, and reduced motion when the system requests it."),
+ L("تدقيق WCAG كامل قبل ادعاء المطابقة — البدايات الحالية لا تعني مطابقة.","Full WCAG audit before any conformance claim — current beginnings are not conformance.")]],
+["🔐","OWASP ASVS 5 — أمان التطبيق",[
+ L("مصادقة وجلسات آمنة، وصلاحيات على مستوى الصف (RLS) ومنع تسرب بين الطلاب.","Secure authentication/sessions, row-level permissions (RLS), no cross-student leakage."),
+ L("لا مفاتيح API في المتصفح أبدًا — بوابة ذكاء على الخادم بأسرارها.","No API keys in the browser ever — server-side AI gateway holding secrets."),
+ L("تحقق مدخلات، حماية من الحقن وXSS وCSRF، وحدود معدل للطلبات.","Input validation, injection/XSS/CSRF protection, and request rate limits."),
+ L("تشفير أثناء النقل والتخزين، سجلات تدقيق، ونسخ احتياطي مختبر الاستعادة.","Encryption in transit and at rest, audit logs, and backups with tested restore."),
+ L("اختبار اختراق ومراجعة ASVS قبل الإطلاق العام وكل إصدار رئيسي.","Penetration testing and ASVS review before public launch and each major release.")]],
+["🌍","International Data Protection — حماية البيانات دوليًا",[
+ L("الخصوصية بالتصميم: حماية مدمجة في المعمارية لا إضافة لاحقة.","Privacy by design: protection built into the architecture, not bolted on."),
+ L("تقليل البيانات: نجمع أقل ما يلزم للغرض التعليمي فقط.","Data minimisation: collect only the minimum needed for the learning purpose."),
+ L("الغرض والشفافية: إشعار خصوصية واضح بلغة المستخدم، وغرض محدد لكل معالجة.","Purpose & transparency: clear privacy notice in the user's language, a defined purpose per processing."),
+ L("الاحتفاظ: مدد محددة لكل نوع بيانات وحذف موثق بعدها.","Retention: defined periods per data type with documented deletion afterwards."),
+ L("مراجعة قانونية لكل سوق قبل دخوله (قوانين خصوصية وأطفال وتعليم محلية).","Legal review for each market before entry (local privacy, children and education law).")]]];
+var MVP=[
+["1","🎯 CEFR Learning Path + Placement","مسار A1–C2 بمخرجات قابلة للقياس وتحديد مستوى تكيفي","🟢 "+L("قائم في التطبيق","Live in the app")],
+["2","🗣️ Speaking Lab","معلم صوتي وممتحن تحدث وتدريب نطق بتغذية فورية","🟢 "+L("قائم — السحابي عند نشر الخادم","Live — cloud on server deploy")],
+["3","⚖️ Assessment Framework","تقييم مستقل وأدلة تحسن قبل/بعد وتقرير طالب وإجراءات تالية","🟢 "+L("قائم — المعايرة البشرية قادمة","Live — human calibration next")],
+["4","👨‍🏫 Teacher Dashboard","فصول وتعيينات وتقارير فردية وجماعية وتحليل أخطاء","🟡 "+L("مُجهز — يُفعّل بالحسابات السحابية","Prepared — activates with cloud accounts")],
+["5","☁️ Accounts, Sync, Privacy & Security","حسابات ومزامنة أجهزة وصلاحيات وحماية بيانات من اليوم الأول","🟡 "+L("مُجهز — يُفعّل بإنشاء المشروع السحابي","Prepared — activates with the cloud project")]];
+RENDER.globalreq=function(){var el=document.getElementById("page-globalreq");if(!el)return;
+ el.innerHTML='<div class="card"><h2>🌍 '+L("المتطلبات العالمية من اليوم الأول","Global Requirements from Day One")+'</h2>'
+ +'<p>'+L("الخصوصية والوصول والأمان وحماية البيانات شروط إطلاق، لا تحسينات لاحقة.","Privacy, accessibility, security and data protection are launch conditions, not later improvements.")+'</p>'
+ +GLOBAL.map(function(g){return card(g[0]+" "+g[1],
+   g[2].map(function(x){return '<p>• '+x+'</p>';}).join(""));}).join("")
+ +'</div><div class="card" style="border:3px solid var(--gold)"><h2>🚀 Global MVP — Release 1.0</h2>'
+ +'<p><b>'+L("لا نطلق كل شيء مرة واحدة. خمس ركائز قوية أولًا، وكل ما عداها مراحل لاحقة.","We do not launch everything at once. Five strong fundamentals first; everything else comes in later releases.")+'</b></p>'
+ +MVP.map(function(m){return '<div class="card" style="margin:8px 0"><h4><span style="background:var(--navy,#0B2455);color:#fff;border-radius:50%;padding:2px 10px">'+m[0]+'</span> '+m[1]+'</h4><p>'+m[2]+'</p><p><b>'+m[3]+'</b></p></div>';}).join("")
+ +'<p>'+L("بوابة الإطلاق: الركائز الخمس تعمل بجودة، واختبارات الأداء والأمان والتقييم التعليمي ناجحة، ومراجعة قانونية للسوق الأول — قبل أي توسع.","Launch gate: the five fundamentals work well, performance/security/educational-assessment tests pass, and legal review for the first market is done — before any expansion.")+'</p>'
+ +'<h3>✅ '+L("نطاق MVP — قائمة فحص بحالة صادقة","MVP scope — checklist with honest status")+'</h3>'
+ +'<p class="sub">'+L("هذه قائمة نطاق مستهدف، ليست إثبات اكتمال: كل بند بحالته الفعلية اليوم.","This is a target-scope checklist, not proof of completion: each item shows its real status today.")+'</p>'
+ +[[L("حسابات مستخدمين","User accounts"),"🟡 "+L("مُجهزة — تُفعّل بمشروع Supabase","Prepared — activates with Supabase project")],
+ [L("تحديد مستوى A1–C2","Placement A1–C2"),"🟢 "+L("قائم — بنك 206 سؤالًا","Live — 206-question bank")],
+ [L("لوحة شخصية","Personal dashboard"),"🟢 "+L("قائمة — MVP Dashboard ورؤى التعلم","Live — MVP Dashboard & Learning Insights")],
+ [L("المهارات الأربع","Four skills"),"🟢 "+L("قائمة — قراءة واستماع وكتابة وتحدث + قواعد ومفردات","Live — reading, listening, writing, speaking + grammar & vocabulary")],
+ [L("تقييم AI للتحدث","AI Speaking assessment"),"🟢 "+L("قائم كتقدير تدريبي — السحابي عند نشر الخادم، والمعايرة قادمة","Live as training estimate — cloud on server deploy, calibration next")],
+ [L("تقييم AI للكتابة","AI Writing assessment"),"🟢 "+L("قائم — Grammar Tutor محلي، والمقيّم السحابي عند نشر الخادم","Live — local Grammar Tutor, cloud assessor on server deploy")],
+ [L("تحليل الأخطاء","Error analysis"),"🟢 "+L("قائم — أخطاء متكررة ومراجعة متباعدة وخطة علاج","Live — repeated errors, spaced review, treatment plan")],
+ [L("لوحة معلم وتقارير","Teacher dashboard & reports"),"🟡 "+L("تقرير محلي قائم — الفصول والتقارير السحابية عند التفعيل","Local report live — cloud classes/reports on activation")],
+ [L("مزامنة سحابية","Cloud sync"),"🟡 "+L("مُجهزة بدمج لا يحذف — تُفعّل بالمشروع السحابي","Prepared with non-deleting merge — activates with cloud project")],
+ [L("عربي/إنجليزي","Arabic / English"),"🟢 "+L("قائم — واجهة ثنائية ومحتوى إنجليزي","Live — bilingual UI, English content")],
+ [L("متجاوب: iPhone وAndroid وكمبيوتر","Responsive: iPhone, Android, computer"),"🔄 "+L("فحص 360/390px بلا فيض — تأكيد أجهزة حقيقية ما زال مطلوبًا","360/390px no-overflow checked — real-device confirmation still required")]]
+ .map(function(r){return '<div class="kv"><span>'+r[0]+'</span><span><b>'+r[1]+'</b></span></div>';}).join("")
+ +'<div class="btnrow"><button class="btn" onclick="go(\'kpi\')">'+L("لوحة مؤشرات النجاح KPI","Success KPI dashboard")+'</button>'
+ +'<button class="btn navy" onclick="go(\'aipolicy\')">'+L("سياسة التقييم والاختبارات","AI Policy & Testing")+'</button></div></div>';};
+/* ---- MVP Dashboard: lesson overview, skill scores, progress ring ---- */
+RENDER.mvpdash=function(){var el=document.getElementById("page-mvpdash");if(!el)return;
+ var done=Object.keys((window.S&&S.done)||{});
+ var SK=[["📖","القراءة","Reading","read",["read","course"]],
+  ["🎧","الاستماع","Listening","shadow",["listen","shadow","radio"]],
+  ["✍️","الكتابة","Writing","write",["write","writing"]],
+  ["🗣️","التحدث","Speaking","voicetutor",["speak","talk","tutor","role","challenge"]],
+  ["🧩","القواعد","Grammar","grammar",["grammar"]],
+  ["📚","المفردات","Vocabulary","vocab",["vocab","phrase"]]];
+ var hasData=done.length>0||((window.S&&S.known)||[]).length>0;
+ var rows=SK.map(function(k){
+  var tasks=done.filter(function(d){return k[4].some(function(p){return d.indexOf(p)===0;});}).length;
+  var mistakes=(window.S&&S.mistakes&&S.mistakes[k[3]])||0;
+  var pct=Math.min(70,tasks*7);
+  if(k[2]==="Vocabulary")pct=Math.min(85,pct+Math.min(40,((S.known||[]).length)/3));
+  pct=Math.max(0,Math.min(100,Math.round(pct-mistakes*2)));
+  return {ic:k[0],ar:k[1],en:k[2],page:k[3],pct:pct,tasks:tasks};});
+ var total=hasData?Math.round(rows.reduce(function(a,r){return a+r.pct;},0)/rows.length):0;
+ var C=2*Math.PI*52,off=C*(1-total/100);
+ var ring='<svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="'+L("التقدم الكلي","Total progress")+' '+total+'%">'
+  +'<circle cx="70" cy="70" r="52" fill="none" stroke="#e6ebf5" stroke-width="14"/>'
+  +'<circle cx="70" cy="70" r="52" fill="none" stroke="url(#mvpg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'" transform="rotate(-90 70 70)"/>'
+  +'<defs><linearGradient id="mvpg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17A9B8"/><stop offset="1" stop-color="#F5B800"/></linearGradient></defs>'
+  +'<text x="70" y="68" text-anchor="middle" font-size="30" font-weight="800" fill="#0B2455">'+total+'%</text>'
+  +'<text x="70" y="90" text-anchor="middle" font-size="12" fill="#5a6b85">'+L("تقدم كلي تقديري","Estimated total")+'</text></svg>';
+ var scores=(window.S&&S.scores)||[];
+ var correct=0,answered=0;
+ scores.forEach(function(s){var m=String(s.score||"").match(/(\d+)\s*\/\s*(\d+)/);
+  if(m){correct+=+m[1];answered+=+m[2];}});
+ var days=(window.S&&S.insights&&S.insights.days)||{};
+ var xpWeek=0;for(var i=0;i<7;i++){var d=new Date(Date.now()-i*86400000).toISOString().slice(0,10);xpWeek+=days[d]||0;}
+ var weak=rows.slice().sort(function(a,b){return a.pct-b.pct;})[0];
+ el.innerHTML='<div class="card" style="border-top:6px solid var(--gold,#F5B800)"><h2>🏠 MVP Dashboard — '+L("لوحة التعلم","Learning Dashboard")+'</h2>'
+ +'<p class="sub">'+L("نظرة الدرس ومهاراتك من بياناتك الفعلية على هذا الجهاز — نسب تقديرية بأدلة مهامك، ليست شهادة مستوى ولا متوسطًا يتحول إلى CEFR.","Your lesson overview and skills from your real data on this device — estimated percentages from task evidence, not a level certificate and never averaged into CEFR.")+'</p>'
+ +(hasData?"":'<p><b>'+L("لا بيانات بعد — أكمل أول مهمة وستظهر درجاتك هنا.","No data yet — complete your first task and your scores appear here.")+'</b></p>')
+ +'<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:center">'+ring
+ +'<div style="min-width:200px;flex:1">'
+ +'<div class="kv"><span>🎯 CEFR</span><span><b>'+esc2((window.S&&S.level)||L("غير مقاس بعد","not measured yet"))+'</b></span></div>'
+ +'<div class="kv"><span>✅ '+L("إجابات صحيحة مسجلة","Logged correct answers")+'</span><span><b>'+(answered?correct+" / "+answered:L("لا نتائج بعد","no results yet"))+'</b></span></div>'
+ +'<div class="kv"><span>🔥 '+L("سلسلة الأيام","Day streak")+'</span><span><b>'+((window.S&&S.streak)||0)+'</b></span></div>'
+ +'<div class="kv"><span>⏱️ '+L("نشاط آخر ٧ أيام (XP)","Last 7 days activity (XP)")+'</span><span><b>'+xpWeek+' XP</b></span></div>'
+ +'<div class="kv"><span>⭐ XP</span><span><b>'+((window.S&&S.xp)||0)+'</b></span></div>'
+ +'</div></div></div>'
+ +'<div class="card"><h3>📚 '+L("نظرة الدرس — درجات المهارات","Lesson overview — skill scores")+'</h3>'
+ +rows.map(function(r){var col=r.pct>=70?"#1a9e6b":r.pct>=45?"#f5b800":"#d02020";
+  return '<p style="margin:8px 0"><b>'+r.ic+' '+L(r.ar,r.en)+'</b> — '+r.pct+'% <small>('+r.tasks+' '+L("مهام","tasks")+')</small> '
+  +'<button class="btn navy" onclick="go(\''+r.page+'\')">'+L("افتح","Open")+'</button>'
+  +'<span style="display:block;height:12px;border-radius:6px;background:#e6ebf5;overflow:hidden;margin-top:4px"><span style="display:block;height:100%;width:'+r.pct+'%;background:'+col+'"></span></span></p>';}).join("")
+ +'</div>'
+ +'<div class="card"><h3>📝 '+L("ملاحظاتي","My notes")+'</h3>'
+ +'<label for="mvp-notes">'+L("اكتب ملاحظة عن درس اليوم — تُحفظ على جهازك فقط","Write a note about today's lesson — saved on your device only")+'</label>'
+ +'<textarea id="mvp-notes" rows="3" style="width:100%;box-sizing:border-box;margin-top:6px">'+esc2((window.S&&S.mvpNotes)||"")+'</textarea>'
+ +'<div class="btnrow"><button class="btn" id="mvp-notes-save">💾 '+L("حفظ الملاحظة","Save note")+'</button>'
+ +'<span id="mvp-notes-msg" aria-live="polite"></span></div></div>'
+ +'<div class="card" style="border:3px solid var(--teal,#17A9B8)"><h3>🔁 '+L("مراجعة الدرس","Review lesson")+'</h3>'
+ +'<p>'+L("أضعف مهارة الآن:","Weakest skill now:")+' <b>'+weak.ic+' '+L(weak.ar,weak.en)+' '+weak.pct+'%</b> — '
+ +L("راجعها أولًا، ثم أكمل خطة اليوم.","review it first, then continue today's plan.")+'</p>'
+ +'<div class="btnrow"><button class="btn" onclick="go(\''+weak.page+'\')">'+L("راجع الأضعف الآن","Review weakest now")+'</button>'
+ +'<button class="btn navy" onclick="go(\'daily\')">'+L("خطة اليوم","Today's plan")+'</button>'
+ +'<button class="btn navy" onclick="go(\'review\')">'+L("المراجعة المتباعدة","Spaced review")+'</button></div></div>';
+ var saveBtn=document.getElementById("mvp-notes-save");
+ if(saveBtn)saveBtn.onclick=function(){
+  S.mvpNotes=document.getElementById("mvp-notes").value;
+  try{save();}catch(e){}
+  document.getElementById("mvp-notes-msg").textContent="✅ "+L("حُفظت على جهازك","Saved on your device");};};
+function register(id,icon,ar,en,navLabel){
+ if(window.PAGES&&!PAGES.some(function(p){return p[0]===id;}))PAGES.push([id,icon,ar,en]);
+ var nav=document.getElementById("nav"),main=document.getElementById("main");
+ if(nav&&main&&!document.getElementById("nav-"+id)){
+  var b=document.createElement("button");b.id="nav-"+id;b.textContent=icon+" "+navLabel;
+  b.onclick=function(){go(id);};nav.appendChild(b);
+  var s=document.createElement("section");s.className="page";s.id="page-"+id;main.appendChild(s);}}
+register("mvpdash","🏠","لوحة MVP","MVP Dashboard","MVP Dashboard");
+register("kpi","📊","مؤشرات النجاح KPI","Success KPIs","Success KPIs");
+register("globalreq","🌍","المتطلبات العالمية وMVP","Global Requirements & MVP","Global & MVP");
+if(location.hash.indexOf("#mvpdash")===0)go("mvpdash");
+if(location.hash.indexOf("#kpi")===0)go("kpi");
+if(location.hash.indexOf("#globalreq")===0)go("globalreq");
+})();
+</script>
 </body>
 </html>
