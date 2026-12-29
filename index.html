@@ -8534,5 +8534,153 @@ var s=document.createElement("section");s.className="page";s.id="page-discovery"
 if(location.hash.indexOf("#discovery")===0){go("discovery");}
 })();
 </script>
+<script>
+/* Grammar Tutor — error-type summary, highlighted errors, fix one by one. */
+(function(){"use strict";window.RENDER=window.RENDER||{};
+var TYPES={"Word Form":"#e84393","Conjugation":"#20bf6b","Singular/Plural":"#17A9B8","Spelling":"#D02020","Agreement":"#0B2455","Article":"#F28C28","Preposition":"#7d5ba6","Capitalization":"#F5B800"};
+var SPELL={caracter:"character",teh:"the",recieve:"receive",adress:"address",enviroment:"environment",goverment:"government",occured:"occurred",seperate:"separate",definately:"definitely",accomodate:"accommodate",wich:"which",becouse:"because",freind:"friend",libary:"library",tomorow:"tomorrow",yestarday:"yesterday",informations:"information",peoples:"people",childs:"children",mouses:"mice",foots:"feet",womans:"women",mans:"men",advices:"advice",furnitures:"furniture",homeworks:"homework"};
+var SAMPLE="I like watch movie. There is many good movies like Marvel or others movies. I like some books too. For example, I read Harry Potter. Moreover, the caracter was interesting in Harry Potter. There is also shows that I like such Friends.";
+var GT={text:"",errors:[],idx:0,view:"original",fixed:{},revealed:{},msg:""};
+function ing(v){if(/ie$/.test(v))return v.slice(0,-2)+"ying";if(/[^aeiou]e$/.test(v)&&v.length>2)return v.slice(0,-1)+"ing";if(/^[a-z]*[aeiou][bcdfgklmnprstz]$/.test(v)&&v.length<=4)return v+v.slice(-1)+"ing";return v+"ing";}
+function capLike(orig,corr){return /^[A-Z]/.test(orig)?corr.charAt(0).toUpperCase()+corr.slice(1):corr;}
+function analyze(text){
+ var errs=[],used=[];
+ function add(start,end,corr,type,why){if(used.some(function(u){return start<u[1]&&end>u[0];}))return;used.push([start,end]);
+  errs.push({start:start,end:end,original:text.slice(start,end),correction:capLike(text.slice(start,end),corr),type:type,why:why});}
+ function scan(re,fn){var m;re.lastIndex=0;while((m=re.exec(text))!==null){fn(m);if(m.index===re.lastIndex)re.lastIndex++;}}
+ scan(/\b[A-Za-z']+\b/g,function(m){var w=m[0].toLowerCase();if(SPELL[w])add(m.index,m.index+m[0].length,SPELL[w],/informations|peoples|childs|mouses|foots|womans|mans|advices|furnitures|homeworks/.test(w)?"Singular/Plural":"Spelling","Check the spelling / countable form of this word.");});
+ scan(/\b(there)\s+(is)\s+(many|few|several|two|three|four|five|six|seven|eight|nine|ten|\d+)\b/gi,function(m){add(m.index+m[1].length+1,m.index+m[1].length+1+m[2].length,"are","Agreement","Use “there are” before a plural quantity.");});
+ scan(/\b(there)\s+(is)\s+(also\s+)?(shows|means|seems)\b/gi,function(m){add(m.index,m.index+m[0].length,"This "+(m[3]||"")+m[4],"Word Form","“There is” cannot be the subject here; use “This …”.");});
+ scan(/\b(like|love|enjoy|hate|prefer|start|finish|keep|avoid|mind)\s+([a-z]+)\b/gi,function(m){var v=m[2].toLowerCase();var VERBS="watch play read write speak listen study learn teach work live go come eat drink sing dance swim run cook draw paint travel visit help make take give buy sell drive ride sleep wake sing".split(" ");
+  if(VERBS.indexOf(v)===-1)return;
+  add(m.index+m[0].length-m[2].length,m.index+m[0].length,ing(v),"Word Form","After “"+m[1].toLowerCase()+"”, use the -ing form (or “to + verb”).");});
+ scan(/\b(others)\s+([a-z]+s)\b/gi,function(m){add(m.index,m.index+m[1].length,"other","Word Form","Use “other + plural noun”; “others” stands alone.");});
+ scan(/\b(he|she|it)\s+(go|have|do|play|watch|study|teach|work|live|like|need|want|make|take|come)\b/gi,function(m){var v=m[2].toLowerCase(),c=v==="have"?"has":/(s|x|ch|sh|o)$/.test(v)?v+"es":/[^aeiou]y$/.test(v)?v.slice(0,-1)+"ies":v+"s";
+  add(m.index+m[0].length-m[2].length,m.index+m[0].length,c,"Conjugation","Third person singular (he/she/it) takes -s/-es in the present simple.");});
+ scan(/\b(they|we|you)\s+(is|was|has)\b/gi,function(m){add(m.index+m[0].length-m[2].length,m.index+m[0].length,m[2].toLowerCase()==="is"?"are":m[2].toLowerCase()==="was"?"were":"have","Agreement","Plural subjects take are / were / have.");});
+ scan(/\bI\s+(is|are|has)\b/g,function(m){add(m.index+m[0].length-m[1].length,m.index+m[0].length,m[1].toLowerCase()==="has"?"have":"am","Agreement","With “I”, use am / have.");});
+ scan(/\b(did|does|do|can|could|will|would|should|must)\s+(went|came|saw|took|made|gave|wrote|spoke|bought|thought)\b/gi,function(m){var base={went:"go",came:"come",saw:"see",took:"take",made:"make",gave:"give",wrote:"write",spoke:"speak",bought:"buy",thought:"think"}[m[2].toLowerCase()];
+  add(m.index+m[0].length-m[2].length,m.index+m[0].length,base,"Conjugation","After an auxiliary/modal, use the base verb.");});
+ scan(/\bmore\s+(better|worse|easier|faster|bigger|happier)\b/gi,function(m){add(m.index,m.index+m[0].length,m[1],"Word Form","Do not use “more” with an -er comparative.");});
+ scan(/\b(a)\s+([aeiou][a-z]*)\b/gi,function(m){if(/^(university|unicorn|one|european)/i.test(m[2]))return;add(m.index,m.index+1,"an","Article","Use “an” before a vowel sound.");});
+ scan(/\b(an)\s+([bcdfgjklmnpqrstvwxyz][a-z]*)\b/gi,function(m){if(/^(hour|honest|heir)/i.test(m[2]))return;add(m.index,m.index+m[1].length,"a","Article","Use “a” before a consonant sound.");});
+ scan(/\b(much)\s+([a-z]+s)\b/gi,function(m){if(/^(news|physics|mathematics|economics)$/i.test(m[2]))return;add(m.index,m.index+m[1].length,"many","Singular/Plural","Use “many” with countable plural nouns.");});
+ scan(/\b(such)\s+([A-Z][a-z]+)\b/g,function(m){add(m.index+m[0].length-m[2].length,m.index+m[0].length,m[2].toLowerCase(),"Capitalization","Common nouns are not capitalized mid-sentence.");});
+ scan(/\b(depend|rely)\s+of\b/gi,function(m){add(m.index+m[0].length-2,m.index+m[0].length,"on","Preposition","The correct collocation is “depend on”.");});
+ scan(/\b(married|similar|different)\s+with\b/gi,function(m){add(m.index+m[0].length-4,m.index+m[0].length,m[1].toLowerCase()==="different"?"from":"to","Preposition","Check the fixed preposition after this adjective.");});
+ errs.sort(function(a,b){return a.start-b.start;});return errs;}
+function correctedText(){var out="",last=0;GT.errors.forEach(function(e){out+=GT.text.slice(last,e.start)+e.correction;last=e.end;});return out+GT.text.slice(last);}
+function scoreRange(){var words=Math.max(1,(GT.text.match(/\S+/g)||[]).length);
+ var remaining=GT.errors.filter(function(e,i){return !GT.fixed[i];}).length;
+ var base=Math.max(35,Math.min(98,100-Math.round(GT.errors.length/Math.max(1,words)*220)));
+ var after=Math.max(base,Math.min(99,100-Math.round(remaining/Math.max(1,words)*220)+4));
+ return{now:[Math.max(0,base-5),Math.min(100,base+5)],after:[Math.max(0,after-5),Math.min(100,after+5)]};}
+function highlighted(){var out="",last=0;GT.errors.forEach(function(e,i){
+  out+=esc(GT.text.slice(last,e.start));
+  var shown=GT.view==="corrected"?e.correction:e.original;
+  out+='<button type="button" onclick="gtJump('+i+')" title="'+esc(e.type)+'" style="border:0;border-bottom:3px solid '+TYPES[e.type]+';background:'+(i===GT.idx?"#fff3cd":"#eef2fb")+';border-radius:6px;padding:1px 5px;font:inherit;cursor:pointer;min-height:32px"><span style="color:'+TYPES[e.type]+'">●</span> '+esc(shown)+(GT.fixed[i]?" ✓":"")+'</button>';
+  last=e.end;});return out+esc(GT.text.slice(last));}
+window.gtJump=function(i){GT.idx=i;RENDER.grammartutor();};
+window.gtAnalyze=function(){var t=document.getElementById("gt-input").value.trim();if(!t)return;
+ GT={text:t,errors:analyze(t),idx:0,view:"original",fixed:{},revealed:{},msg:""};
+ GT.errors.forEach(function(e){try{srsAdd("Grammar: "+e.original+" → "+e.correction,"grammar-tutor",e.type+" — "+e.why);}catch(x){}});
+ RENDER.grammartutor();};
+window.gtSample=function(){document.getElementById("gt-input").value=SAMPLE;gtAnalyze();};
+window.gtView=function(v){GT.view=v;RENDER.grammartutor();};
+window.gtMove=function(d){GT.idx=Math.max(0,Math.min(GT.errors.length-1,GT.idx+d));GT.msg="";RENDER.grammartutor();};
+window.gtSee=function(){GT.revealed[GT.idx]=true;RENDER.grammartutor();};
+window.gtSubmit=function(){var e=GT.errors[GT.idx];if(!e)return;
+ var v=document.getElementById("gt-fix").value.trim().toLowerCase().replace(/\s+/g," ");
+ var ok=v===e.correction.toLowerCase();
+ if(ok){GT.fixed[GT.idx]=true;GT.msg="✅ "+L("صح! أحسنت.","Correct! Well done.");try{S.xp=(S.xp||0)+5;save();}catch(x){}}
+ else GT.msg="❌ "+L("لسه مش صح — راجع التلميح أو اضغط «شوف الإجابة».","Not yet — check the hint or tap “See the answer”.");
+ RENDER.grammartutor();};
+window.gtSaveFeedback=function(){var e=GT.errors[GT.idx];if(!e)return;
+ S.gtSaved=S.gtSaved||[];var item={original:e.original,correction:e.correction,type:e.type,why:e.why,at:Date.now()};
+ if(!S.gtSaved.some(function(x){return x.original===item.original&&x.correction===item.correction;}))S.gtSaved.push(item);
+ try{srsAdd("Grammar: "+e.original+" → "+e.correction,"grammar-tutor",e.type+" — "+e.why);save();}catch(x){}
+ GT.msg="🔖 "+L("اتحفظت الملاحظة وأُضيفت للمراجعة المتباعدة SRS.","Feedback saved and added to spaced review (SRS).");RENDER.grammartutor();};
+RENDER.grammartutor=function(){var el=document.getElementById("page-grammartutor");if(!el)return;
+ var counts={};GT.errors.forEach(function(e){counts[e.type]=(counts[e.type]||0)+1;});
+ var total=GT.errors.length,sc=total?scoreRange():null,e=GT.errors[GT.idx];
+ var bar=total?Object.keys(counts).map(function(t){return '<div style="height:10px;background:'+TYPES[t]+';width:'+(counts[t]/total*100)+'%"></div>';}).join(""):"";
+ var legend=Object.keys(counts).map(function(t){return '<span style="margin:2px 8px 2px 0"><span style="color:'+TYPES[t]+'">●</span> '+t+' <b>'+counts[t]+'</b></span>';}).join("");
+ var ctx="";if(e){var a=Math.max(0,e.start-28),b=Math.min(GT.text.length,e.end+28);
+  ctx=esc((a>0?"…":"")+GT.text.slice(a,e.start))+' <input id="gt-fix" aria-label="Your correction" value="'+esc(GT.revealed[GT.idx]?e.correction:"")+'" style="font:inherit;font-weight:700;border:0;border-bottom:3px solid #F5B800;background:#fffbe6;padding:2px 6px;width:150px;max-width:55%"> '+esc(GT.text.slice(e.end,b)+(b<GT.text.length?"…":""));}
+ el.innerHTML='<div class="card"><h2>📝 Grammar Tutor — '+L("مدرب القواعد","Grammar Tutor")+'</h2>'
+ +'<p>'+L("اكتب فقرة إنجليزية وحلّلها: هنلون الأخطاء حسب نوعها، وتصلحها واحدًا واحدًا بنفسك. فحص قواعدي تدريبي على الجهاز — مش بديل عن تصحيح المعلم.","Write an English paragraph and analyse it: errors are highlighted by type and you fix them one by one. On-device training check — not a substitute for teacher correction.")+'</p>'
+ +'<label for="gt-input"><b>'+L("نصك بالإنجليزية","Your English text")+'</b></label>'
+ +'<textarea id="gt-input" rows="5" dir="ltr" style="width:100%;box-sizing:border-box;font:inherit;padding:10px;border-radius:10px;border:2px solid #d7e0f2">'+esc(GT.text||SAMPLE)+'</textarea>'
+ +'<p><button class="btn navy" onclick="gtAnalyze()">🔍 '+L("حلّل النص","Analyse")+'</button> '
+ +'<button class="btn" onclick="gtSample()">✨ '+L("جرّب المثال","Try the sample")+'</button></p>'
+ +(total?'<div class="card" style="margin:10px 0"><div style="display:flex;justify-content:space-between"><b>'+L("أنواع الأخطاء","Error types")+'</b><span>'+total+' total</span></div>'
+  +'<div style="display:flex;border-radius:6px;overflow:hidden;margin:8px 0">'+bar+'</div><p>'+legend+'</p>'
+  +'<p dir="ltr" style="line-height:2.1;font-size:1.05em">'+highlighted()+'</p>'
+  +'<p style="text-align:end"><button class="btn'+(GT.view==="original"?" navy":"")+'" onclick="gtView(\'original\')">👁 Original</button> '
+  +'<button class="btn'+(GT.view==="corrected"?" navy":"")+'" onclick="gtView(\'corrected\')">✨ Corrected</button></p></div>'
+  +(e?'<div class="card" style="margin:10px 0"><h3>🏷️ '+L("صلّح الخطأ المظلل","Fix the highlighted error")+'</h3>'
+   +'<p><span style="color:'+TYPES[e.type]+'">●</span> <b>'+e.type+'</b> — '+esc(e.why)+'</p>'
+   +'<p dir="ltr" style="font-size:1.1em;line-height:2">'+ctx+'</p>'
+   +(GT.msg?'<p role="status">'+GT.msg+'</p>':"")
+   +'<p><button class="btn" onclick="gtSaveFeedback()">🔖 '+L("احفظ الملاحظة","Save this feedback")+'</button> '
+   +'<button class="btn" onclick="gtSee()">👀 '+L("شوف الإجابة","See the answer")+'</button> '
+   +'<button class="btn navy" onclick="gtSubmit()">✔ Submit</button></p>'
+   +'<p style="text-align:center"><button class="btn" onclick="gtMove(-1)" '+(GT.idx===0?"disabled":"")+'>← '+L("السابق","Prev")+'</button> <b>'+(GT.idx+1)+' / '+total+'</b> '
+   +'<button class="btn" onclick="gtMove(1)" '+(GT.idx===total-1?"disabled":"")+'>'+L("التالي","Next")+' →</button></p></div>':"")
+  +'<div class="card" style="margin:10px 0"><p>● <b>Estimated Score</b> — '+L("تقدير تدريبي فقط، مش درجة رسمية.","training estimate only, not an official score.")+'</p>'
+  +'<p>'+L("درجتك التقديرية الآن","Your estimated score now")+': <b style="color:#0B2455;font-size:1.3em">'+sc.now[0]+' ~ '+sc.now[1]+'</b></p>'
+  +'<p>'+L("بعد إصلاح كل الأخطاء دي هتبقى تقريبًا","After fixing all of these, your score will be about")+': <b style="color:#17A9B8;font-size:1.5em">'+sc.after[0]+' ~ '+sc.after[1]+'</b></p>'
+  +'<p>'+L("اتصلح","Fixed")+': <b>'+Object.keys(GT.fixed).length+' / '+total+'</b> · 🔁 '+L("وسوم الأخطاء أُضيفت للمراجعة المتباعدة.","Error tags added to spaced review.")+'</p></div>'
+  :GT.text?'<p>✅ '+L("مفيش أخطاء من الأنواع اللي بنفحصها — جرّب نصًا أطول أو اطلب مراجعة المعلم.","No errors of the types we check — try a longer text or ask your teacher to review.")+'</p>':"")
+ +'</div>';};
+if(window.PAGES&&!PAGES.some(function(p){return p[0]==="grammartutor";})){
+ PAGES.push(["grammartutor","📝","مدرب القواعد","Grammar Tutor"]);
+ var nav=document.getElementById("nav"),main=document.getElementById("main");
+ if(nav&&main&&!document.getElementById("nav-grammartutor")){
+  var b=document.createElement("button");b.id="nav-grammartutor";b.textContent="📝 "+L("مدرب القواعد","Grammar Tutor");
+  b.onclick=function(){go("grammartutor");};nav.appendChild(b);
+  var s=document.createElement("section");s.className="page";s.id="page-grammartutor";main.appendChild(s);}}
+if(location.hash.indexOf("#grammartutor")===0){go("grammartutor");}
+})();
+</script>
+<script>
+/* AI Features hub — honest status, measurable vs uncertain, adaptive next steps. */
+(function(){"use strict";window.RENDER=window.RENDER||{};
+function nextExercises(){
+ var out=[],now=Date.now();
+ var due=(S.srs||[]).filter(function(x){return !x.due||x.due<=now;}).length;
+ if(!S.level)out.push(["🎯","placement",L("حدّد مستواك أولًا","Measure your level first"),L("من غير مستوى مقاس أي خطة تبقى تخمينًا.","Without a measured level, any plan is a guess.")]);
+ if(due>0)out.push(["🔁","review",L("مراجعة مستحقة: ","Due review: ")+due,L("عناصر حان وقتها في المراجعة المتباعدة — أعلى أولوية للتثبيت.","Spaced-review items are due — highest retention priority.")]);
+ var gt=(S.gtSaved||[]);if(gt.length)out.push(["📝","grammartutor",L("أخطاء قواعد محفوظة: ","Saved grammar errors: ")+gt.length,L("آخرها: ","Latest: ")+gt[gt.length-1].original+" → "+gt[gt.length-1].correction]);
+ var errs=S.errorTags||S.errors||{};var top=Object.keys(errs).sort(function(a,b){return (errs[b]||0)-(errs[a]||0);})[0];
+ if(top)out.push(["🧩","grammar",L("أكثر خطأ متكرر: ","Most repeated error: ")+top,L("تمرين مركز على نمط الخطأ نفسه، لا تمرين عشوائي.","Focused practice on that exact error pattern — not random.")]);
+ if(out.length<3)out.push(["🎤","examiner",L("جلسة ممتحن تحدث قصيرة","Short speaking-examiner session"),L("قياس جديد يحدّث خطتك بدل الاعتماد على بيانات قديمة.","A fresh measurement updates your plan instead of stale data.")]);
+ if(out.length<3)out.push(["✍️","studio",L("مهمة كتابة مقيّمة","Assessed writing task"),L("أفكار وتنظيم ودقة — بمعايير منفصلة وأدلة.","Ideas, organisation and accuracy — separate criteria with evidence.")]);
+ return out.slice(0,3);}
+RENDER.aifeatures=function(){var el=document.getElementById("page-aifeatures");if(!el)return;
+ var goal=(S.journey&&S.journey.goal)||S.goal||L("غير محدد بعد","not set yet");
+ var errCount=Object.keys(S.errorTags||S.errors||{}).length+(S.gtSaved||[]).length;
+ var cards=[
+ ["🎤","AI Speaking Examiner","examiner",L("يحاكي المقابلة، أسئلة متابعة تكيفية، تحليل لكل معيار: طلاقة ومفردات وقواعد، والنطق من صوتك الفعلي فقط — تقدير تدريبي حتى المعايرة بممتحنين مؤهلين.","Simulates the interview with adaptive follow-ups and per-criterion analysis; pronunciation only from your actual voice — a training estimate until calibrated with qualified examiners.")],
+ ["✍️","AI Writing Assessor","studio",L("يقيّم الأفكار والتنظيم والدقة بمعايير منفصلة وأدلة من نصك، تصحيحات جملة جملة وإعادة كتابة تحافظ على فكرتك. النسخة السحابية تُفعَّل عند نشر الخادم.","Assesses ideas, organisation and accuracy with separate criteria and evidence from your text, sentence corrections and a rewrite preserving your ideas. Cloud version activates when the server is deployed.")],
+ ["🧑‍🏫","AI Personal Tutor","studio",L("يتذكر هدفك وأخطاءك المتكررة ليبني دروسًا شخصية. هدفك الحالي: ","Remembers your goal and repeated errors to build personal lessons. Your current goal: ")+esc(goal)+L(" · أنماط أخطاء محفوظة: "," · saved error patterns: ")+errCount+L(". الذاكرة على جهازك افتراضيًا، ولا تُرسل إلا لخادمك عند تفعيله، وتقدر تمسحها من الخصوصية.",". Memory stays on your device by default, is sent only to your server if you activate it, and can be cleared from Privacy.")],
+ ["👄","Pronunciation Coach","pron",L("أصوات صعبة على العرب، نبر الكلمات والتنغيم والوضوح. قابل للقياس: مطابقة التعرف الصوتي وسرعة الكلام ونسبة الصمت. غير مؤكد: جودة كل صوت منفردًا — المتصفح لا يسمع كالممتحن البشري، فلا ندّعي دقة فونيمية كاملة.","Sounds hard for Arabic speakers, word stress, intonation and clarity. Measurable: speech-recognition match, pace and silence ratio. Uncertain: each individual sound — the browser does not hear like a human examiner, so we never claim full phoneme accuracy.")],
+ ["🧭","Adaptive Learning","journey",L("التمرين التالي يُختار من أدائك الفعلي: مراجعة مستحقة، أخطاء متكررة، مهارة أضعف — لا عشوائيًا. وكل توصية معها سببها.","Your next exercise is chosen from actual performance: due review, repeated errors, weakest skill — never random. Every recommendation shows its reason.")]];
+ el.innerHTML='<div class="card"><h2>🤖 '+L("ميزات الذكاء — AI Features","AI Features")+'</h2>'
+ +'<p>'+L("الخصائص التي تعطي Perfect English شخصيتها المستقلة، بحالتها الصادقة: ما يعمل على الجهاز الآن، وما يُفعَّل عند نشر الخادم السحابي.","The features that give Perfect English its independent character, with honest status: what runs on-device now, and what activates when the cloud server is deployed.")+'</p>'
+ +cards.map(function(c){return '<div class="card" style="margin:10px 0"><h3>'+c[0]+' '+c[1]+'</h3><p>'+c[3]+'</p><button class="btn navy" onclick="go(\''+c[2]+'\')">'+L("افتح","Open")+' ←</button></div>';}).join("")
+ +'<div class="card" style="margin:10px 0;border:2px solid #F5B800"><h3>🧭 '+L("تمارينك التالية — من أدائك لا عشوائيًا","Your next exercises — from performance, not random")+'</h3>'
+ +nextExercises().map(function(x,i){return '<p><b>'+(i+1)+'.</b> '+x[0]+' <b>'+esc(x[2])+'</b><br>'+esc(x[3])+' <button class="btn" onclick="go(\''+x[1]+'\')">'+L("ابدأ","Start")+'</button></p>';}).join("")
+ +'</div></div>';};
+if(window.PAGES&&!PAGES.some(function(p){return p[0]==="aifeatures";})){
+ PAGES.push(["aifeatures","🤖","ميزات الذكاء","AI Features"]);
+ var nav=document.getElementById("nav"),main=document.getElementById("main");
+ if(nav&&main&&!document.getElementById("nav-aifeatures")){
+  var b=document.createElement("button");b.id="nav-aifeatures";b.textContent="🤖 "+L("ميزات الذكاء","AI Features");
+  b.onclick=function(){go("aifeatures");};nav.appendChild(b);
+  var s=document.createElement("section");s.className="page";s.id="page-aifeatures";main.appendChild(s);}}
+if(location.hash.indexOf("#aifeatures")===0){go("aifeatures");}
+})();
+</script>
 </body>
 </html>
