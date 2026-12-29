@@ -4835,6 +4835,748 @@ RENDER.home=function(){
 save();
 })();
 
+
+/* ===== Gamification: Learning Path / مسار التعلم (original, academy identity) =====
+   State lives in S.game, so it inherits profile-scoped storage, export/import
+   and the existing XP (S.xp) + streak (S.streak) + SRS (S.srs) systems. */
+(function(){
+"use strict";
+var CSS=".pePathWrap{max-width:520px;margin:0 auto}"
++".peUnit{border-radius:20px;padding:14px 16px;color:#fff;margin:18px 0 6px;border-bottom:5px solid var(--gold)}"
++".peNodeRow{display:flex;justify-content:center;margin:10px 0}"
++".peNode{width:76px;height:76px;border-radius:50%;border:4px solid #fff;box-shadow:0 6px 0 rgba(11,36,85,.35);font-size:2rem;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative}"
++".peNode small{position:absolute;bottom:-20px;inset-inline:0;text-align:center;font-size:.72rem;font-weight:800;color:var(--navy);white-space:nowrap}"
++".peNode.lock{background:#b9c4d8!important;box-shadow:0 6px 0 #8fa0bd}"
++".peNode.cur{animation:pePulse 1.2s infinite}"
++"@keyframes pePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}"
++".peBar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}"
++".pePill{background:#fff;border:2px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:900;color:var(--navy)}"
++".peQuest,.peShopItem,.peBadge{background:#fff;border:2px solid var(--line);border-radius:16px;padding:12px}"
++".peProg{height:12px;background:#e6edf9;border-radius:99px;overflow:hidden;margin:8px 0}"
++".peProg i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--gold))}"
++".peTiles{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}"
++".peTile{border:2px solid var(--line);background:#f4f8ff;color:var(--navy);border-radius:14px;padding:10px 14px;font-weight:800;font-size:1.05rem;cursor:pointer}"
++".peTile.sel{background:var(--gold);border-color:var(--gold)}"
++".peTile.ok{background:var(--okbg);border-color:var(--ok);color:var(--ok)}"
++".peTile.bad{background:var(--badbg);border-color:var(--bad);color:var(--bad)}"
++".peTile:disabled{opacity:.45}"
++".peChat{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:10px}"
++".peBubble{max-width:85%;padding:12px 16px;border-radius:18px;line-height:1.6;font-weight:600}"
++".peBubble.them{background:#fff;border:2px solid var(--line);align-self:flex-start}"
++".peBubble.me{background:var(--navy);color:#fff;align-self:flex-end}"
++".peAvatar{font-size:3.4rem;position:relative;display:inline-block;line-height:1}"
++".peAvatar .acc{position:absolute;top:-14px;inset-inline-end:-16px;font-size:1.7rem}"
++".peLeagueRow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:2px solid var(--line);margin:6px 0;background:#fff;font-weight:800;color:var(--navy)}"
++".peLeagueRow.me{border-color:var(--gold);background:#fff8e1}"
++"@media(max-width:480px){.peNode{width:68px;height:68px;font-size:1.7rem}}";
+var st=document.createElement("style");st.textContent=CSS;document.head.appendChild(st);
+
+function dayKey(d){d=d||new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+function weekKey(){var d=new Date();var jan=new Date(d.getFullYear(),0,1);var w=Math.ceil((((d-jan)/864e5)+jan.getDay()+1)/7);return d.getFullYear()+"-W"+w;}
+function seedNum(str){var h=0;for(var i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))>>>0;return h;}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function pick(a){return a[Math.floor(Math.random()*a.length)];}
+
+var QUEST_POOL=[
+ {id:"xp30",ar:"اجمع ٣٠ نقطة XP اليوم",en:"Earn 30 XP today",goal:30,ev:"xp",gems:10},
+ {id:"correct10",ar:"أجب صح ١٠ مرات في الألعاب",en:"Answer 10 correctly in games",goal:10,ev:"correct",gems:10},
+ {id:"games2",ar:"العب لعبتين",en:"Play 2 games",goal:2,ev:"game",gems:8},
+ {id:"review3",ar:"راجع ٣ أخطاء أو كلمات مستحقة",en:"Review 3 mistakes / due items",goal:3,ev:"review",gems:12},
+ {id:"listen3",ar:"اسمع وكرر ٣ مرات (استماع/تحدث)",en:"Listen & repeat 3 times",goal:3,ev:"listen",gems:10},
+ {id:"match1",ar:"أنهِ لعبة مطابقة واحدة",en:"Finish 1 match-pairs game",goal:1,ev:"match",gems:8},
+ {id:"story1",ar:"أنهِ قصة محادثة واحدة",en:"Finish 1 story chat",goal:1,ev:"story",gems:15},
+ {id:"xp60",ar:"اجمع ٦٠ نقطة XP اليوم",en:"Earn 60 XP today",goal:60,ev:"xp",gems:20}
+];
+function gEnsure(){
+ if(!S.game||typeof S.game!=="object")S.game={};
+ var g=S.game;
+ if(typeof g.gems!=="number")g.gems=50;
+ if(typeof g.hearts!=="number")g.hearts=5;
+ if(g.heartsOn===undefined)g.heartsOn=true;
+ if(!g.heartTs)g.heartTs=Date.now();
+ if(typeof g.freeze!=="number")g.freeze=0;
+ if(!Array.isArray(g.owned))g.owned=[];
+ if(!g.theme)g.theme="academy";
+ if(!g.avatar)g.avatar="🤖";
+ if(g.accessory===undefined)g.accessory="";
+ if(!Array.isArray(g.badges))g.badges=[];
+ if(!Array.isArray(g.mistakesLog))g.mistakesLog=[];
+ if(!g.stats)g.stats={games:0,correct:0,wrong:0,lightningBest:0,matchBest:0,storyDone:0,questsClaimed:0};
+ if(!g.reminder)g.reminder={on:false,time:"19:00",lastNotified:""};
+ if(!g.week||g.week.key!==weekKey())g.week={key:weekKey(),xp:0};
+ /* hearts refill: 1 every 30 minutes */
+ if(g.hearts<5){var gained=Math.floor((Date.now()-g.heartTs)/18e5);
+   if(gained>0){g.hearts=Math.min(5,g.hearts+gained);g.heartTs=g.hearts>=5?Date.now():g.heartTs+gained*18e5;}}
+ /* daily quests: 3 rotating by date */
+ var today=dayKey();
+ if(!g.quests||g.quests.date!==today){
+   var pool=QUEST_POOL.slice(),s=seedNum(today),items=[];
+   for(var i=0;i<3;i++){var idx=(s+i*3)%pool.length;var q=pool.splice(idx,1)[0];
+     items.push({id:q.id,prog:0,claimed:false});}
+   g.quests={date:today,items:items};
+ }
+ return g;
+}
+function questDef(id){for(var i=0;i<QUEST_POOL.length;i++)if(QUEST_POOL[i].id===id)return QUEST_POOL[i];return null;}
+function gEvent(ev,n){
+ var g=gEnsure();n=n||1;
+ g.quests.items.forEach(function(it){var d=questDef(it.id);
+   if(d&&d.ev===ev&&!it.claimed)it.prog=Math.min(d.goal,it.prog+n);});
+ checkBadges();save();
+}
+function loseHeart(){
+ var g=gEnsure();
+ if(!g.heartsOn)return;
+ if(g.hearts>0){g.hearts--;if(g.hearts===4)g.heartTs=Date.now();save();}
+ if(g.hearts===0)alertBox(L("💔 خلصت القلوب! التعلم الأساسي مفتوح دائمًا — راجع أخطاءك عشان تسترجع قلبًا، أو اشترِ تعبئة بالجواهر، أو استنى التعبئة التلقائية (قلب كل ٣٠ دقيقة).",
+   "💔 Out of hearts! Core learning stays open — review mistakes to earn a heart back, buy a refill with gems, or wait for auto-refill (1 per 30 min)."));
+}
+function gainHeart(){var g=gEnsure();if(g.hearts<5){g.hearts++;save();}}
+function logMistake(front,back){
+ var g=gEnsure();
+ g.mistakesLog=g.mistakesLog.filter(function(m){return m.front!==front;});
+ g.mistakesLog.unshift({front:front,back:back||"",date:dayKey()});
+ g.mistakesLog=g.mistakesLog.slice(0,50);
+ try{srsAdd(front,"game",back||"");}catch(e){}
+ save();
+}
+/* wrap addXP: weekly league XP + quest progress (existing XP/streak untouched) */
+var _origAddXP=addXP;
+addXP=function(n){_origAddXP(n);var g=gEnsure();g.week.xp+=n;gEvent("xp",n);};
+/* streak freeze: protect one missed day */
+var _origTouch=touchStreak;
+touchStreak=function(){
+ var g=gEnsure(),t=dayKey();if(S.lastDay===t)return;
+ var y=new Date(Date.now()-864e5),ys=dayKey(y);
+ var y2=new Date(Date.now()-2*864e5),y2s=dayKey(y2);
+ if(S.lastDay===y2s&&g.freeze>0&&S.streak>0){
+   g.freeze--;S.streak=S.streak+1;S.lastDay=t;save();
+   alertBox(L("🧊 تجميد السلسلة حمى سلسلتك! فاتك يوم والسلسلة كمّلت: ","🧊 Streak freeze saved your streak! You missed a day and it continues: ")+S.streak+" 🔥");
+   return;
+ }
+ _origTouch();
+};
+/* clear game timers when leaving page */
+var _timers=[];
+function gTimer(fn,ms){var id=setInterval(fn,ms);_timers.push(id);return id;}
+function clearTimers(){_timers.forEach(clearInterval);_timers=[];}
+var _origGo=go;
+go=function(id){clearTimers();_origGo(id);};
+
+/* ---------- Themes & shop ---------- */
+var THEMES={
+ academy:{ar:"الأكاديمية (كحلي/سماوي/ذهبي)",en:"Academy (navy/teal/gold)",price:0,vars:{"--navy":"#0B2455","--navy2":"#122f6b","--teal":"#17A9B8","--gold":"#F5B800","--bg":"#EEF2FB"}},
+ sunset:{ar:"غروب",en:"Sunset",price:60,vars:{"--navy":"#5b1a3a","--navy2":"#7a234e","--teal":"#F28C28","--gold":"#FFD166","--bg":"#FFF1E6"}},
+ ocean:{ar:"محيط",en:"Ocean",price:60,vars:{"--navy":"#063a5e","--navy2":"#0a527a","--teal":"#12b5a5","--gold":"#7FE7DC","--bg":"#E6F7F5"}},
+ royal:{ar:"ملكي بنفسجي",en:"Royal purple",price:90,vars:{"--navy":"#2d1b69","--navy2":"#3f2a8a","--teal":"#8b5cf6","--gold":"#F5C518","--bg":"#F0EBFF"}},
+ mint:{ar:"نعناع",en:"Mint",price:40,vars:{"--navy":"#14532d","--navy2":"#1b6b3a","--teal":"#22c55e","--gold":"#FDE68A","--bg":"#ECFDF5"}}
+};
+function applyTheme(){
+ var g=gEnsure(),t=THEMES[g.theme]||THEMES.academy;
+ Object.keys(t.vars).forEach(function(k){document.documentElement.style.setProperty(k,t.vars[k]);});
+}
+var ACCESSORIES=[["🎩",30],["👑",80],["🕶️",40],["🎀",25],["⭐",20],["🎧",35],["🧢",25],["🌸",20]];
+var AVATARS=[["🤖",0],["🦉",30],["🦊",30],["🐼",40],["🦁",50],["🐸",25]];
+
+/* ---------- Achievements ---------- */
+var BADGES=[
+ {id:"xp100",ic:"⭐",ar:"١٠٠ نقطة",en:"100 XP",test:function(g){return S.xp>=100;}},
+ {id:"xp500",ic:"🌟",ar:"٥٠٠ نقطة",en:"500 XP",test:function(g){return S.xp>=500;}},
+ {id:"xp1500",ic:"💫",ar:"١٥٠٠ نقطة",en:"1500 XP",test:function(g){return S.xp>=1500;}},
+ {id:"streak3",ic:"🔥",ar:"سلسلة ٣ أيام",en:"3-day streak",test:function(g){return S.streak>=3;}},
+ {id:"streak7",ic:"🏆",ar:"سلسلة ٧ أيام",en:"7-day streak",test:function(g){return S.streak>=7;}},
+ {id:"games5",ic:"🎮",ar:"٥ ألعاب",en:"5 games",test:function(g){return g.stats.games>=5;}},
+ {id:"games20",ic:"🕹️",ar:"٢٠ لعبة",en:"20 games",test:function(g){return g.stats.games>=20;}},
+ {id:"light10",ic:"⚡",ar:"برق: ١٠ صح",en:"Lightning: 10 correct",test:function(g){return g.stats.lightningBest>=10;}},
+ {id:"match60",ic:"🧩",ar:"مطابقة تحت ٦٠ ثانية",en:"Match under 60s",test:function(g){return g.stats.matchBest>0&&g.stats.matchBest<60;}},
+ {id:"story1",ic:"💬",ar:"أول قصة",en:"First story",test:function(g){return g.stats.storyDone>=1;}},
+ {id:"quests5",ic:"🎯",ar:"٥ مهام يومية",en:"5 daily quests",test:function(g){return g.stats.questsClaimed>=5;}},
+ {id:"correct50",ic:"✅",ar:"٥٠ إجابة صح",en:"50 correct answers",test:function(g){return g.stats.correct>=50;}}
+];
+function checkBadges(){
+ var g=gEnsure(),newOnes=[];
+ BADGES.forEach(function(b){
+   if(g.badges.indexOf(b.id)<0&&b.test(g)){g.badges.push(b.id);g.gems+=15;newOnes.push(b);}
+ });
+ if(newOnes.length){save();
+   alertBox("🏅 "+L("شارة جديدة: ","New badge: ")+newOnes.map(function(b){return b.ic+" "+L(b.ar,b.en);}).join(" · ")+" (+15 💎)");}
+}
+
+/* ---------- Learning path data ---------- */
+var UNITS=[
+ {ar:"الوحدة ١: البداية 🌱",en:"Unit 1: Beginners 🌱",color:"#12805c",nodes:[
+   ["🌱","beginners",0,"المبتدئون","Beginners"],["🎯","placement",0,"مستواي","Placement"],
+   ["📚","vocab",30,"كلمات","Words"],["🎧","shadow",60,"شادوينج","Shadowing"]]},
+ {ar:"الوحدة ٢: A1 الأساسيات",en:"Unit 2: A1 Basics",color:"#0E8895",nodes:[
+   ["🧩","grammar",100,"قواعد A1","A1 Grammar"],["🗣️","talk",150,"محادثة","Talk"],
+   ["👄","pron",200,"نطق","Pronunciation"],["📖","read",260,"قراءة","Reading"]]},
+ {ar:"الوحدة ٣: A2 الانطلاق",en:"Unit 3: A2 Moving Up",color:"#1d6fb8",nodes:[
+   ["✍️","write",340,"كتابة","Writing"],["🎤","speak",430,"كلام","Speaking"],
+   ["📅","daily",520,"خطة اليوم","Daily"],["🔁","review",620,"مراجعة","Review"]]},
+ {ar:"الوحدة ٤: B1–B2 الاستقلال",en:"Unit 4: B1–B2 Independence",color:"#7b2d8b",nodes:[
+   ["💬","talk",750,"نقاش","Discussion"],["📚","vocab",900,"كلمات متقدمة","More words"],
+   ["🧩","grammar",1050,"قواعد B2","B2 Grammar"],["🎓","examiner",1200,"ممتحن IELTS","IELTS Examiner"]]},
+ {ar:"الوحدة ٥: C1–C2 الإتقان والامتحانات",en:"Unit 5: C1–C2 Mastery & Exams",color:"#0B2455",nodes:[
+   ["🏆","exams",1400,"امتحانات","Exams"],["🇸🇦","step",1600,"STEP","STEP"],
+   ["🎓","ielts",1800,"IELTS","IELTS"],["💼","business",2000,"أعمال","Business"]]}
+];
+function heartsHTML(g){
+ if(!g.heartsOn)return "💖 "+L("القلوب متوقفة","Hearts off");
+ var h="";for(var i=0;i<5;i++)h+=i<g.hearts?"❤️":"🤍";return h;
+}
+function statusBar(g){
+ return '<div class="peBar"><span class="pePill">⭐ '+S.xp+' XP</span>'
+  +'<span class="pePill">💎 '+g.gems+'</span>'
+  +'<span class="pePill">🔥 '+S.streak+' '+L("يوم","days")+'</span>'
+  +'<span class="pePill">'+heartsHTML(g)+'</span>'
+  +'<span class="pePill">🧊 '+g.freeze+'</span></div>';
+}
+function avatarHTML(g,big){
+ return '<span class="peAvatar"'+(big?' style="font-size:4.2rem"':'')+'>'+g.avatar
+  +(g.accessory?'<span class="acc">'+g.accessory+'</span>':'')+'</span>';
+}
+
+/* ---------- Main path page ---------- */
+var _view="path";
+window.peGView=function(v){clearTimers();_view=v;RENDER.path();};
+RENDER.path=function(){
+ var g=gEnsure();checkBadges();
+ var el=document.getElementById("page-path");if(!el)return;
+ var tabs=[["path","🗺️","المسار","Path"],["games","🎮","الألعاب","Games"],
+   ["quests","🎯","مهام اليوم","Quests"],["league","🏆","الدوري","League"],
+   ["shop","🛍️","المتجر","Shop"],["badges","🏅","الشارات","Badges"],
+   ["mistakes","🔁","أخطائي","Mistakes"],["remind","⏰","تذكير","Reminder"]];
+ var h=secHead("🗺️ مسار التعلم","🗺️ Learning Path",
+   "امشِ على المسار، اجمع XP وجواهر، وحافظ على سلسلتك. العقد تُفتح بنقاطك — والتعلم الأساسي مفتوح دائمًا.",
+   "Walk the path, earn XP and gems, keep your streak. Nodes unlock with XP — core learning is always open.");
+ h+='<div style="text-align:center">'+avatarHTML(g,true)+'</div>'+statusBar(g);
+ h+='<div class="chips" style="justify-content:center">'+tabs.map(function(t){
+   return '<button class="chip'+(_view===t[0]?" on":"")+'" onclick="peGView(\''+t[0]+'\')">'+t[1]+" "+L(t[2],t[3])+'</button>';
+ }).join("")+'</div><div id="peGBody" style="margin-top:14px"></div>';
+ el.innerHTML=h;
+ ({path:viewPath,games:viewGames,quests:viewQuests,league:viewLeague,
+   shop:viewShop,badges:viewBadges,mistakes:viewMistakes,remind:viewRemind}[_view]||viewPath)(g);
+};
+function viewPath(g){
+ var offsets=[0,64,104,64,0,-64,-104,-64],oi=0,h='<div class="pePathWrap">';
+ UNITS.forEach(function(u){
+   h+='<div class="peUnit" style="background:linear-gradient(140deg,'+u.color+','+u.color+'cc)"><b>'+L(u.ar,u.en)+'</b></div>';
+   u.nodes.forEach(function(n){
+     var unlocked=S.xp>=n[2];
+     h+='<div class="peNodeRow"><div style="transform:translateX('+offsets[oi++%offsets.length]+'px);padding-bottom:22px">'
+       +'<button class="peNode'+(unlocked?"":" lock")+'" style="background:'+u.color+'" '
+       +'onclick="peGNode(\''+n[1]+'\','+n[2]+')" aria-label="'+esc(L(n[3],n[4]))+'">'
+       +(unlocked?n[0]:"🔒")+'<small>'+L(n[3],n[4])+(unlocked?"":" · "+n[2]+" XP")+'</small></button></div></div>';
+   });
+ });
+ /* hearts toggle */
+ h+='<div class="card"><h3>❤️ '+L("نظام القلوب (اختياري)","Hearts system (optional)")+'</h3>'
+   +'<p class="sub">'+L("٥ قلوب، تخسر قلبًا عند الخطأ في الألعاب، ويتجدد قلب كل ٣٠ دقيقة. لا يُقفل التعلم الأساسي أبدًا — راجع أخطاءك لاسترجاع قلب.",
+      "5 hearts, lose one on a wrong game answer, refill 1 per 30 min. Core learning is never blocked — review mistakes to earn a heart back.")+'</p>'
+   +'<div class="btnrow"><button class="btn '+(g.heartsOn?"gold":"ghost")+'" onclick="peGHeartsToggle()">'
+   +(g.heartsOn?L("القلوب: مفعّلة ❤️","Hearts: ON ❤️"):L("القلوب: متوقفة 💖","Hearts: OFF 💖"))+'</button>'
+   +'<button class="btn navy" onclick="peGView(\'mistakes\')">🔁 '+L("راجع أخطاءك واسترجع قلبًا","Review mistakes, earn a heart")+'</button></div></div>';
+ h+='</div>';
+ document.getElementById("peGBody").innerHTML=h;
+}
+window.peGNode=function(page,need){
+ if(S.xp<need){alertBox(L("🔒 العقدة دي تُفتح عند ","🔒 This node unlocks at ")+need+" XP. "+L("عندك الآن ","You have ")+S.xp+" XP — "+L("العب واجمع نقاطًا!","play games to earn more!"));return;}
+ go(page);
+};
+window.peGHeartsToggle=function(){var g=gEnsure();g.heartsOn=!g.heartsOn;save();RENDER.path();};
+
+function viewQuests(g){
+ var h='<div class="grid g2">';
+ g.quests.items.forEach(function(it){
+   var d=questDef(it.id);if(!d)return;
+   var pct=Math.round(it.prog/d.goal*100),done=it.prog>=d.goal;
+   h+='<div class="peQuest"><h3>🎯 '+L(d.ar,d.en)+'</h3>'
+     +'<div class="peProg"><i style="width:'+pct+'%"></i></div>'
+     +'<p class="sub">'+it.prog+" / "+d.goal+" · "+L("المكافأة","Reward")+": +"+d.gems+" 💎 +10 XP</p>"
+     +(it.claimed?'<span class="tag">✅ '+L("تم الاستلام","Claimed")+'</span>'
+       :'<button class="btn '+(done?"gold":"ghost")+'" '+(done?'':'disabled')+' onclick="peGClaim(\''+it.id+'\')">'
+        +(done?L("استلم المكافأة 🎁","Claim reward 🎁"):L("لسه شوية…","Keep going…"))+'</button>')
+     +'</div>';
+ });
+ h+='</div><p class="sub" style="text-align:center">'+L("٣ مهام جديدة كل يوم، بتتغير تلقائيًا.","3 fresh quests every day, rotating automatically.")+'</p>';
+ document.getElementById("peGBody").innerHTML=h;
+}
+window.peGClaim=function(id){
+ var g=gEnsure();
+ g.quests.items.forEach(function(it){
+   var d=questDef(it.id);
+   if(it.id===id&&!it.claimed&&it.prog>=d.goal){
+     it.claimed=true;g.gems+=d.gems;g.stats.questsClaimed++;save();addXP(10);
+     alertBox("🎁 +"+d.gems+" 💎 +10 XP");
+   }
+ });
+ checkBadges();RENDER.path();
+};
+
+function viewLeague(g){
+ var chars=[["👨‍🏫","Mr Amr"],["🤖","Hamza"],["👩","Sara"],["👨","Mohamed"],["👧","Lama"],["👩‍🎓","Lara"]];
+ var wk=weekKey(),dow=new Date().getDay();
+ var rows=chars.map(function(c){
+   var base=120+seedNum(wk+c[1])%380;
+   var xp=Math.round(base*(0.25+0.75*((dow+1)/7)))+seedNum(wk+c[1]+dayKey())%25;
+   return {ic:c[0],name:c[1],xp:xp,me:false};
+ });
+ rows.push({ic:g.avatar+(g.accessory||""),name:L("أنت","You")+" ("+peActiveProfile().name+")",xp:g.week.xp,me:true});
+ rows.sort(function(a,b){return b.xp-a.xp;});
+ var rank=1;rows.forEach(function(r,i){if(r.me)rank=i+1;});
+ var h='<div class="card"><h3>🏆 '+L("دوري الأسبوع (محلي)","Weekly league (local)")+'</h3>'
+  +'<p class="sub">'+L("ترتيبك الآن: ","Your rank now: ")+"<b>#"+rank+"</b> · "
+  +L("نقاط أسبوعك: ","Your weekly XP: ")+g.week.xp+" XP. "
+  +L("المنافسون شخصيات محلية بنقاط أسبوعية محاكاة على جهازك — ليست ترتيبًا عالميًا حقيقيًا.",
+      "Rivals are local characters with simulated weekly XP on your device — not a real global ranking.")+'</p>'
+  +rows.map(function(r,i){
+     return '<div class="peLeagueRow'+(r.me?" me":"")+'"><span>'+(i+1)+".</span><span style=\"font-size:1.5rem\">"+r.ic+'</span>'
+       +'<span style="flex:1">'+esc(r.name)+'</span><span>⭐ '+r.xp+' XP</span></div>';
+   }).join("")+'</div>';
+ document.getElementById("peGBody").innerHTML=h;
+}
+
+function viewShop(g){
+ var h='<div class="card"><h3>🛍️ '+L("متجر الجواهر","Gem shop")+' · 💎 '+g.gems+'</h3>'
+  +'<div style="text-align:center">'+avatarHTML(g,true)+'</div>'
+  +'<h4>'+L("شخصيتك","Your avatar")+'</h4><div class="peTiles">'
+  +AVATARS.map(function(a){
+     var owned=a[1]===0||g.owned.indexOf("av"+a[0])>=0;
+     return '<button class="peTile'+(g.avatar===a[0]?" sel":"")+'" onclick="peGBuyAvatar(\''+a[0]+'\','+a[1]+')">'
+       +a[0]+(owned?"":" · "+a[1]+" 💎")+'</button>';
+   }).join("")+'</div>'
+  +'<h4>'+L("إكسسوارات","Accessories")+'</h4><div class="peTiles">'
+  +ACCESSORIES.map(function(a){
+     var owned=g.owned.indexOf("acc"+a[0])>=0;
+     return '<button class="peTile'+(g.accessory===a[0]?" sel":"")+'" onclick="peGBuyAcc(\''+a[0]+'\','+a[1]+')">'
+       +a[0]+(owned?"":" · "+a[1]+" 💎")+'</button>';
+   }).join("")
+  +'<button class="peTile" onclick="peGBuyAcc(\'\',0)">🚫 '+L("بدون","None")+'</button></div>'
+  +'<h4>'+L("ألوان التطبيق","App themes")+'</h4><div class="peTiles">'
+  +Object.keys(THEMES).map(function(k){
+     var t=THEMES[k],owned=t.price===0||g.owned.indexOf("th"+k)>=0;
+     return '<button class="peTile'+(g.theme===k?" sel":"")+'" onclick="peGBuyTheme(\''+k+'\')">'
+       +L(t.ar,t.en)+(owned?"":" · "+t.price+" 💎")+'</button>';
+   }).join("")+'</div>'
+  +'<h4>'+L("مساعدات","Boosters")+'</h4><div class="btnrow">'
+  +'<button class="btn navy" onclick="peGBuyFreeze()">🧊 '+L("تجميد سلسلة (يحمي يومًا فائتًا)","Streak freeze (protects a missed day)")+' · 30 💎 ('+g.freeze+')</button>'
+  +'<button class="btn gold" onclick="peGBuyHearts()">❤️ '+L("تعبئة القلوب","Refill hearts")+' · 20 💎</button>'
+  +'</div><p class="sub">'+L("الجواهر تُكسب من المهام والشارات والألعاب — لا شراء حقيقي هنا.","Gems are earned from quests, badges and games — no real-money purchases here.")+'</p></div>';
+ document.getElementById("peGBody").innerHTML=h;
+}
+function spend(price){
+ var g=gEnsure();
+ if(g.gems<price){alertBox(L("💎 جواهرك لا تكفي (عندك ","💎 Not enough gems (you have ")+g.gems+"). "+L("أنهِ مهام اليوم!","Finish today's quests!"));return false;}
+ g.gems-=price;return true;
+}
+window.peGBuyAvatar=function(ic,price){var g=gEnsure();
+ if(price&&g.owned.indexOf("av"+ic)<0){if(!spend(price))return;g.owned.push("av"+ic);}
+ g.avatar=ic;save();RENDER.path();};
+window.peGBuyAcc=function(ic,price){var g=gEnsure();
+ if(ic&&price&&g.owned.indexOf("acc"+ic)<0){if(!spend(price))return;g.owned.push("acc"+ic);}
+ g.accessory=ic;save();RENDER.path();};
+window.peGBuyTheme=function(k){var g=gEnsure(),t=THEMES[k];
+ if(t.price&&g.owned.indexOf("th"+k)<0){if(!spend(t.price))return;g.owned.push("th"+k);}
+ g.theme=k;save();applyTheme();RENDER.path();};
+window.peGBuyFreeze=function(){var g=gEnsure();if(!spend(30))return;g.freeze++;save();RENDER.path();};
+window.peGBuyHearts=function(){var g=gEnsure();if(g.hearts>=5){alertBox(L("قلوبك كاملة ❤️","Hearts already full ❤️"));return;}
+ if(!spend(20))return;g.hearts=5;g.heartTs=Date.now();save();RENDER.path();};
+
+function viewBadges(g){
+ var h='<div class="grid g2">'+BADGES.map(function(b){
+   var got=g.badges.indexOf(b.id)>=0;
+   return '<div class="peBadge" style="'+(got?"border-color:var(--gold);background:#fff8e1":"opacity:.55")+'">'
+     +'<div style="font-size:2.2rem">'+(got?b.ic:"🔒")+'</div><b>'+L(b.ar,b.en)+'</b>'
+     +'<p class="sub">'+(got?L("تم فتحها ✅ (+15 💎)","Unlocked ✅ (+15 💎)"):L("أكمل الهدف لفتحها (+15 💎)","Reach the goal to unlock (+15 💎)"))+'</p></div>';
+ }).join("")+'</div>';
+ document.getElementById("peGBody").innerHTML=h;
+}
+
+function viewMistakes(g){
+ var due=[];try{due=srsDue();}catch(e){}
+ var h='<div class="card"><h3>🔁 '+L("مراجعة الأخطاء","Mistake review")+'</h3>'
+  +'<p class="sub">'+L("أخطاء الألعاب تدخل مراجعة التكرار المتباعد (١/٣/٧/١٤ يومًا). راجع ٣ لاسترجاع قلب ❤️ وإكمال مهمة اليوم.",
+     "Game mistakes feed spaced repetition (1/3/7/14 days). Review 3 to earn a heart ❤️ and progress today's quest.")+'</p>'
+  +'<p><b>'+L("مستحق اليوم: ","Due today: ")+due.length+'</b> · <b>'+L("أخطاء ألعاب محفوظة: ","Saved game mistakes: ")+g.mistakesLog.length+'</b></p>'
+  +'<div class="btnrow"><button class="btn navy" onclick="go(\'review\')">'+L("افتح المراجعة الكاملة","Open full review")+'</button></div>';
+ if(g.mistakesLog.length){
+   h+='<div id="peMistList">'+g.mistakesLog.slice(0,10).map(function(m,i){
+     return '<div class="peQuest" style="margin:8px 0"><div class="en" dir="ltr" style="text-align:left;font-weight:800">'+esc(m.front)+'</div>'
+       +'<div id="peMistBack'+i+'" style="display:none;margin-top:6px">✅ '+esc(m.back||"—")+'</div>'
+       +'<div class="btnrow"><button class="speakbtn" '+sayAttr(m.front)+'>🔊</button>'
+       +'<button class="btn ghost" onclick="document.getElementById(\'peMistBack'+i+'\').style.display=\'block\'">'+L("أظهر الإجابة","Show answer")+'</button>'
+       +'<button class="btn gold" onclick="peGMistDone('+i+')">✓ '+L("عرفتها","Got it")+'</button></div></div>';
+   }).join("")+'</div>';
+ }else{
+   h+='<p class="sub">'+L("لا أخطاء ألعاب بعد — العب لعبة وستظهر أخطاؤك هنا للمراجعة.","No game mistakes yet — play a game and mistakes will appear here for review.")+'</p>';
+ }
+ h+='</div>';
+ document.getElementById("peGBody").innerHTML=h;
+}
+window.peGMistDone=function(i){
+ var g=gEnsure(),m=g.mistakesLog[i];if(!m)return;
+ g.mistakesLog.splice(i,1);save();
+ try{srsGrade(m.front,"good");}catch(e){}
+ gainHeart();gEvent("review",1);addXP(3);RENDER.path();
+};
+
+function viewRemind(g){
+ var perm=("Notification" in window)?Notification.permission:L("غير مدعوم","unsupported");
+ var h='<div class="card"><h3>⏰ '+L("تذكير يومي بالمذاكرة","Daily study reminder")+'</h3>'
+  +'<p class="sub">'+L("اختر وقتًا واسمح بالإشعارات. بصراحة: التذكير يعمل فقط عندما يكون التطبيق/المتصفح مفتوحًا أو في الخلفية على هذا الجهاز — لا يوجد خادم إشعارات، فلا يصل والتطبيق مغلق تمامًا.",
+     "Pick a time and allow notifications. Honestly: this only fires while the app/browser is open or in the background on this device — there is no push server, so it cannot arrive when fully closed.")+'</p>'
+  +'<p class="sub">'+L("حالة إذن الإشعارات: ","Notification permission: ")+"<b>"+esc(String(perm))+"</b></p>"
+  +'<label class="lab">'+L("وقت التذكير","Reminder time")+'</label>'
+  +'<input type="time" id="peRemTime" value="'+esc(g.reminder.time)+'" style="padding:12px;border:2px solid var(--line);border-radius:14px;font-size:1.1rem">'
+  +'<div class="btnrow"><button class="btn gold" onclick="peGRemindOn()">🔔 '+L("فعّل التذكير","Enable reminder")+'</button>'
+  +'<button class="btn ghost" onclick="peGRemindOff()">'+L("أوقف","Turn off")+'</button>'
+  +'<button class="btn navy" onclick="peGRemindTest()">'+L("جرّب الآن","Test now")+'</button></div>'
+  +'<p class="sub">'+(g.reminder.on?("✅ "+L("مفعّل الساعة ","On at ")+g.reminder.time):L("غير مفعّل حاليًا.","Currently off."))+'</p></div>';
+ document.getElementById("peGBody").innerHTML=h;
+}
+window.peGRemindOn=function(){
+ var g=gEnsure(),inp=document.getElementById("peRemTime");
+ if(inp&&inp.value)g.reminder.time=inp.value;
+ g.reminder.on=true;save();
+ if("Notification" in window&&Notification.permission==="default"){
+   Notification.requestPermission().then(function(){RENDER.path();});
+ }else RENDER.path();
+};
+window.peGRemindOff=function(){var g=gEnsure();g.reminder.on=false;save();RENDER.path();};
+window.peGRemindTest=function(){
+ if(!("Notification" in window)){alertBox(L("هذا المتصفح لا يدعم الإشعارات.","This browser does not support notifications."));return;}
+ if(Notification.permission!=="granted"){
+   Notification.requestPermission().then(function(p){
+     if(p==="granted")new Notification("Perfect English 🔥",{body:L("وقت مذاكرة اليوم! حافظ على سلسلتك.","Time for today's practice! Keep your streak.")});
+     RENDER.path();});
+   return;
+ }
+ new Notification("Perfect English 🔥",{body:L("وقت مذاكرة اليوم! حافظ على سلسلتك.","Time for today's practice! Keep your streak.")});
+};
+/* reminder ticker while app open */
+setInterval(function(){
+ try{
+  var g=gEnsure();if(!g.reminder.on)return;
+  var now=new Date(),hh=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
+  if(hh===g.reminder.time&&g.reminder.lastNotified!==dayKey()){
+    g.reminder.lastNotified=dayKey();save();
+    if("Notification" in window&&Notification.permission==="granted")
+      new Notification("Perfect English 🔥",{body:L("وقت مذاكرة اليوم! سلسلتك: ","Time for today's practice! Streak: ")+S.streak+" 🔥"});
+    else alertBox("⏰ "+L("وقت مذاكرة اليوم! حافظ على سلسلتك 🔥","Time for today's practice! Keep your streak 🔥"));
+  }
+ }catch(e){}
+},30000);
+
+/* ---------- Games hub ---------- */
+function viewGames(g){
+ var games=[
+  ["lightning","⚡","#F28C28","جولة البرق ٦٠ ثانية","Lightning Round 60s","أسئلة كلمات وقواعد سريعة ضد الوقت.","Fast vocab & grammar against the clock."],
+  ["listen","🎧","#0E8895","اسمع وابنِ الجملة","Tap What You Hear","اسمع الجملة ورتّب كلماتها باللمس.","Hear a sentence, tap tiles to build it."],
+  ["speakrep","🎤","#D02020","كرّر وقيّم نطقك","Speaking Repeat","اسمع، كرّر بالميكروفون أو اكتب، وخد درجة.","Listen, repeat by mic or type, get a score."],
+  ["match","🧩","#12805c","مطابقة الكلمات","Match Pairs","طابِق الكلمة بمعناها بأسرع وقت.","Match words to meanings as fast as you can."],
+  ["story","💬","#7b2d8b","قصة محادثة","Story Chat","قصة دردشة مع سارة وحمزة واختيارات.","A chat story with Sara & Hamza and choices."]
+ ];
+ document.getElementById("peGBody").innerHTML='<div class="grid g2">'+games.map(function(x){
+   return '<button class="tile" style="background:linear-gradient(140deg,'+x[2]+','+x[2]+'cc)" onclick="peGGame(\''+x[0]+'\')">'
+     +'<span class="ic">'+x[1]+'</span><h3>'+L(x[3],x[4])+'</h3><p>'+L(x[5],x[6])+'</p></button>';
+ }).join("")+'</div>'
+ +'<p class="sub" style="text-align:center">'+heartsHTML(g)+' · '
+ +L("الخطأ في الألعاب ينقص قلبًا (إن كانت مفعّلة) ويدخل مراجعة الأخطاء.","Wrong game answers cost a heart (if enabled) and enter mistake review.")+'</p>';
+}
+window.peGGame=function(name){
+ clearTimers();
+ var g=gEnsure();g.stats.games++;save();gEvent("game",1);
+ ({lightning:gameLightning,listen:gameListen,speakrep:gameSpeak,match:gameMatch,story:gameStory}[name]||viewGames)(g);
+};
+function gameShell(titleAr,titleEn,inner){
+ document.getElementById("peGBody").innerHTML='<div class="card"><h3>'+L(titleAr,titleEn)+'</h3>'
+  +'<div id="peGameBody">'+inner+'</div>'
+  +'<div class="btnrow"><button class="btn ghost" onclick="peGView(\'games\')">⬅️ '+L("كل الألعاب","All games")+'</button></div></div>';
+}
+function wordPool(){
+ var lv=S.level||"A1";
+ var pool=ALL_WORDS.filter(function(w){return w.ar&&w.word&&/^[A-Za-z][A-Za-z' -]*$/.test(w.word);});
+ var atLv=pool.filter(function(w){return w.lv===lv||w.lv==="A1"||w.lv==="A2";});
+ return atLv.length>=20?atLv:pool;
+}
+var GRAMMAR_Q=[
+ ["She ___ to school every day.",["go","goes","going","gone"],1],
+ ["I ___ a student.",["am","is","are","be"],0],
+ ["They ___ football yesterday.",["play","plays","played","playing"],2],
+ ["He has lived here ___ 2020.",["for","since","from","at"],1],
+ ["If it rains, we ___ at home.",["stay","stays","stayed","would stayed"],0],
+ ["The book is ___ the table.",["on","in","at","to"],0],
+ ["She is taller ___ her sister.",["then","than","that","to"],1],
+ ["I have ___ finished my homework.",["yet","already","ever","still"],1],
+ ["___ you like some tea?",["Would","Do be","Are be","Is"],0],
+ ["The report ___ yesterday.",["wrote","was written","writes","writing"],1],
+ ["He drives ___ than me.",["careful","more carefully","carefullyer","most careful"],1],
+ ["We ___ to the cinema last night.",["go","goes","went","gone"],2]
+];
+/* --- Lightning --- */
+var _lg=null;
+function gameLightning(g){
+ _lg={score:0,total:0,left:60,q:null};
+ gameShell("⚡ جولة البرق — ٦٠ ثانية","⚡ Lightning Round — 60 seconds",
+  '<div class="peBar"><span class="pePill">⏱️ <span id="lgTime">60</span></span>'
+  +'<span class="pePill">✅ <span id="lgScore">0</span></span><span class="pePill" id="lgHearts">'+heartsHTML(g)+'</span></div>'
+  +'<div id="lgQ"></div>');
+ lgNext();
+ gTimer(function(){
+   _lg.left--;var t=document.getElementById("lgTime");if(!t){clearTimers();return;}
+   t.textContent=_lg.left;
+   if(_lg.left<=0){clearTimers();lgFinish();}
+ },1000);
+}
+function lgNext(){
+ var pool=wordPool(),useGrammar=Math.random()<0.4,q;
+ if(useGrammar){var gq=pick(GRAMMAR_Q);q={text:gq[0],opts:gq[1],a:gq[2],front:gq[0],back:gq[1][gq[2]]};}
+ else{
+   var w=pick(pool);
+   var others=shuffle(pool.filter(function(x){return x.ar!==w.ar;})).slice(0,3);
+   var opts=shuffle([w].concat(others));
+   q={text:"What does “"+w.word+"” mean?",opts:opts.map(function(x){return x.ar;}),a:opts.indexOf(w),front:w.word,back:w.ar,say:w.word};
+ }
+ _lg.q=q;
+ var el=document.getElementById("lgQ");if(!el)return;
+ el.innerHTML='<p class="qtext en" dir="ltr" style="text-align:left">'+esc(q.text)+'</p>'
+  +(q.say?'<div class="btnrow"><button class="speakbtn" '+sayAttr(q.say)+'>🔊 '+L("اسمع الكلمة","Hear it")+'</button></div>':"")
+  +'<div class="peTiles">'+q.opts.map(function(o,i){
+     return '<button class="peTile" onclick="peGLgAnswer('+i+',this)">'+esc(o)+'</button>';
+   }).join("")+'</div><div id="lgFb"></div>';
+}
+window.peGLgAnswer=function(i,btn){
+ if(!_lg||_lg.left<=0)return;
+ var g=gEnsure();_lg.total++;
+ if(i===_lg.q.a){
+   _lg.score++;g.stats.correct++;btn.classList.add("ok");gEvent("correct",1);
+ }else{
+   g.stats.wrong++;btn.classList.add("bad");loseHeart();logMistake(_lg.q.front,_lg.q.back);
+   var fb=document.getElementById("lgFb");
+   if(fb)fb.innerHTML='<p class="note">❌ '+L("الصح: ","Correct: ")+"<b>"+esc(_lg.q.opts[_lg.q.a])+"</b></p>";
+ }
+ save();
+ var sc=document.getElementById("lgScore");if(sc)sc.textContent=_lg.score;
+ var hh=document.getElementById("lgHearts");if(hh)hh.innerHTML=heartsHTML(g);
+ setTimeout(function(){if(_lg&&_lg.left>0)lgNext();},i===_lg.q.a?250:900);
+};
+function lgFinish(){
+ var g=gEnsure();
+ if(_lg.score>g.stats.lightningBest)g.stats.lightningBest=_lg.score;
+ var xp=_lg.score*2,gems=_lg.score>=10?10:(_lg.score>=5?5:0);
+ g.gems+=gems;save();addXP(xp);checkBadges();
+ var el=document.getElementById("lgQ");if(!el)return;
+ el.innerHTML='<div style="text-align:center"><div style="font-size:3rem">⚡</div>'
+  +'<h3>'+L("انتهى الوقت!","Time up!")+'</h3><p class="sub">✅ '+_lg.score+" / "+_lg.total
+  +" · +"+xp+" XP"+(gems?" · +"+gems+" 💎":"")+'</p>'
+  +'<div class="btnrow" style="justify-content:center"><button class="btn gold" onclick="peGGame(\'lightning\')">🔁 '+L("العب تاني","Play again")+'</button></div></div>';
+}
+/* --- Listening: tap what you hear (sentences from existing SHADOW data) --- */
+var _ls=null;
+function shadowSentence(){
+ var lv=S.level&&SHADOW[S.level]?S.level:"A1";
+ if(lv==="C1"||lv==="C2")lv="B1";
+ return pick(SHADOW[lv]||SHADOW.A1);
+}
+function gameListen(g){
+ var sent=shadowSentence();
+ var words=sent.replace(/[.!?]/g,"").split(/\s+/);
+ var distract=shuffle(["quickly","always","tomorrow","very","today","really"]).slice(0,2);
+ _ls={sent:sent,words:words,built:[],tiles:shuffle(words.concat(distract))};
+ gameShell("🎧 اسمع وابنِ الجملة","🎧 Tap What You Hear",
+  '<p class="sub">'+L("اسمع الجملة، وبعدين اضغط الكلمات بالترتيب الصحيح.","Listen, then tap the words in the right order.")+'</p>'
+  +'<div class="btnrow"><button class="speakbtn" onclick="speak(\''+esc(sent).replace(/'/g,"\\'")+'\',0.85)">🔊 '+L("اسمع الجملة","Play sentence")+'</button>'
+  +'<button class="speakbtn" onclick="speak(\''+esc(sent).replace(/'/g,"\\'")+'\',0.6)">🐢 '+L("ببطء","Slow")+'</button></div>'
+  +'<div class="peQuest" style="min-height:56px"><div class="en" dir="ltr" id="lsBuilt" style="text-align:left;font-weight:800">…</div></div>'
+  +'<div class="peTiles" id="lsTiles"></div><div id="lsFb"></div>'
+  +'<div class="btnrow"><button class="btn gold" onclick="peGLsCheck()">✓ Check</button>'
+  +'<button class="btn ghost" onclick="peGLsUndo()">↩️ '+L("تراجع","Undo")+'</button>'
+  +'<button class="btn navy" onclick="peGGame(\'listen\')">🔁 '+L("جملة جديدة","New sentence")+'</button></div>');
+ lsRenderTiles();
+ speak(sent,0.85);
+}
+function lsRenderTiles(){
+ var el=document.getElementById("lsTiles");if(!el)return;
+ el.innerHTML=_ls.tiles.map(function(w,i){
+   var used=_ls.built.indexOf(i)>=0;
+   return '<button class="peTile en" '+(used?"disabled":"")+' onclick="peGLsTap('+i+')">'+esc(w)+'</button>';
+ }).join("");
+ var b=document.getElementById("lsBuilt");
+ if(b)b.textContent=_ls.built.map(function(i){return _ls.tiles[i];}).join(" ")||"…";
+}
+window.peGLsTap=function(i){_ls.built.push(i);lsRenderTiles();};
+window.peGLsUndo=function(){_ls.built.pop();lsRenderTiles();};
+window.peGLsCheck=function(){
+ var g=gEnsure();
+ var built=_ls.built.map(function(i){return _ls.tiles[i];}).join(" ").toLowerCase();
+ var target=_ls.words.join(" ").toLowerCase();
+ var fb=document.getElementById("lsFb");
+ gEvent("listen",1);
+ if(built===target){
+   g.stats.correct++;save();gEvent("correct",1);addXP(10);
+   fb.innerHTML='<p class="note">🎉 '+L("صح! +10 XP — الجملة: ","Correct! +10 XP — ")+'<span class="en" dir="ltr">'+esc(_ls.sent)+'</span></p>';
+ }else{
+   g.stats.wrong++;save();loseHeart();logMistake(_ls.sent,_ls.sent);
+   fb.innerHTML='<p class="note">❌ '+L("مش بالضبط. اسمع تاني وجرّب — الجملة دخلت مراجعة أخطائك.","Not quite. Listen again and retry — added to mistake review.")+'</p>';
+ }
+ checkBadges();
+};
+/* --- Speaking repeat --- */
+var _sp=null;
+function gameSpeak(g){
+ var sent=shadowSentence();_sp={sent:sent};
+ gameShell("🎤 كرّر وقيّم نطقك","🎤 Speaking Repeat",
+  '<p class="sub">'+L("اسمع الجملة وكرّرها بالميكروفون، أو اكتبها لو الميكروفون مش متاح.","Listen and repeat by microphone, or type it if the mic is unavailable.")+'</p>'
+  +'<div class="peQuest"><div class="en" dir="ltr" style="text-align:left;font-weight:800;font-size:1.15rem">'+esc(sent)+'</div></div>'
+  +'<div class="btnrow"><button class="speakbtn" onclick="speak(\''+esc(sent).replace(/'/g,"\\'")+'\',0.85)">🔊 '+L("اسمع","Listen")+'</button>'
+  +'<button class="btn gold" id="spMic" onclick="peGSpMic(this)">🎙️ '+L("اتكلم","Speak")+'</button></div>'
+  +'<div id="spStatus" class="note" style="display:none"></div>'
+  +'<label class="lab">'+L("أو اكتب ما قلته","Or type what you said")+'</label>'
+  +'<input type="text" id="spTyped" dir="ltr" class="en" placeholder="Type the sentence…" style="width:100%;padding:12px;border:2px solid var(--line);border-radius:14px;font-size:1rem">'
+  +'<div class="btnrow"><button class="btn navy" onclick="peGSpScore(document.getElementById(\'spTyped\').value)">✓ '+L("قيّم","Score me")+'</button>'
+  +'<button class="btn ghost" onclick="peGGame(\'speakrep\')">🔁 '+L("جملة جديدة","New sentence")+'</button></div>'
+  +'<div id="spFb"></div>');
+ speak(sent,0.85);
+}
+window.peGSpMic=function(btn){
+ var status=document.getElementById("spStatus");
+ listen(btn,function(transcript){
+   var inp=document.getElementById("spTyped");if(inp)inp.value=transcript;
+   peGSpScore(transcript);
+ },status);
+};
+window.peGSpScore=function(said){
+ said=String(said||"").trim();if(!said)return;
+ var g=gEnsure();
+ function norm(s){return s.toLowerCase().replace(/[^a-z' ]/g,"").split(/\s+/).filter(Boolean);}
+ var target=norm(_sp.sent),got=norm(said),hit=0;
+ target.forEach(function(w){if(got.indexOf(w)>=0)hit++;});
+ var pct=target.length?Math.round(hit/target.length*100):0;
+ gEvent("listen",1);
+ var xp=pct>=80?12:(pct>=50?6:2);
+ if(pct>=50){g.stats.correct++;gEvent("correct",1);}
+ else{g.stats.wrong++;loseHeart();logMistake(_sp.sent,_sp.sent);}
+ save();addXP(xp);checkBadges();
+ var fb=document.getElementById("spFb");
+ if(fb)fb.innerHTML='<p class="note">'+(pct>=80?"🎉":pct>=50?"👍":"💪")+" "
+   +L("درجتك: ","Your score: ")+"<b>"+pct+"%</b> ("+hit+"/"+target.length+" "+L("كلمات","words")+") · +"+xp+" XP<br>"
+   +L("سمعتك بتقول: ","I heard: ")+'<span class="en" dir="ltr">'+esc(said)+'</span></p>';
+};
+/* --- Match pairs --- */
+var _mt=null;
+function gameMatch(g){
+ var pool=shuffle(wordPool()).slice(0,6);
+ var left=shuffle(pool),right=shuffle(pool);
+ _mt={pool:pool,sel:null,done:0,sec:0,miss:0};
+ gameShell("🧩 مطابقة الكلمات","🧩 Match Pairs",
+  '<div class="peBar"><span class="pePill">⏱️ <span id="mtTime">0</span>s</span>'
+  +'<span class="pePill">✅ <span id="mtDone">0</span>/6</span></div>'
+  +'<p class="sub">'+L("اضغط كلمة إنجليزية ثم معناها العربي.","Tap an English word, then its Arabic meaning.")+'</p>'
+  +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'
+  +'<div class="peTiles" style="flex-direction:column;align-items:stretch">'
+  +left.map(function(w){return '<button class="peTile en" data-mw="'+esc(w.word)+'" onclick="peGMtWord(this)">'+esc(w.word)+'</button>';}).join("")
+  +'</div><div class="peTiles" style="flex-direction:column;align-items:stretch">'
+  +right.map(function(w){return '<button class="peTile" data-ma="'+esc(w.word)+'" onclick="peGMtMean(this)">'+esc(w.ar)+'</button>';}).join("")
+  +'</div></div><div id="mtFb"></div>');
+ gTimer(function(){_mt.sec++;var t=document.getElementById("mtTime");if(!t){clearTimers();return;}t.textContent=_mt.sec;},1000);
+}
+window.peGMtWord=function(btn){
+ document.querySelectorAll("[data-mw]").forEach(function(b){b.classList.remove("sel");});
+ btn.classList.add("sel");_mt.sel=btn.getAttribute("data-mw");speak(_mt.sel);
+};
+window.peGMtMean=function(btn){
+ if(!_mt.sel){alertBox(L("اختر كلمة إنجليزية أولًا.","Pick an English word first."));return;}
+ var g=gEnsure(),target=btn.getAttribute("data-ma");
+ if(target===_mt.sel){
+   btn.classList.add("ok");btn.disabled=true;
+   document.querySelectorAll("[data-mw]").forEach(function(b){
+     if(b.getAttribute("data-mw")===target){b.classList.add("ok");b.disabled=true;b.classList.remove("sel");}});
+   _mt.done++;_mt.sel=null;g.stats.correct++;save();gEvent("correct",1);
+   var d=document.getElementById("mtDone");if(d)d.textContent=_mt.done;
+   if(_mt.done>=6){
+     clearTimers();
+     if(!g.stats.matchBest||_mt.sec<g.stats.matchBest)g.stats.matchBest=_mt.sec;
+     var xp=Math.max(5,20-_mt.miss*2);save();gEvent("match",1);addXP(xp);checkBadges();
+     var fb=document.getElementById("mtFb");
+     if(fb)fb.innerHTML='<p class="note">🎉 '+L("خلصت في ","Finished in ")+_mt.sec+"s · +"+xp+" XP</p>"
+       +'<div class="btnrow"><button class="btn gold" onclick="peGGame(\'match\')">🔁 '+L("العب تاني","Play again")+'</button></div>';
+   }
+ }else{
+   _mt.miss++;g.stats.wrong++;save();btn.classList.add("bad");loseHeart();
+   var w=null;_mt.pool.forEach(function(x){if(x.word===_mt.sel)w=x;});
+   if(w)logMistake(w.word,w.ar);
+   setTimeout(function(){btn.classList.remove("bad");},700);
+ }
+};
+/* --- Story chat --- */
+var STORY=[
+ {who:"👩 Sara",say:"Hi! I am Sara. What is your name?",q:"ردّ على سارة:",opts:["Hello Sara, my name is Ahmed.","I am fine, thank you.","Yes, please."],a:0,why:"لما حد يسأل عن اسمك، عرّف بنفسك."},
+ {who:"🤖 Hamza",say:"Great! Where are you from?",q:"حمزة بيسألك منين:",opts:["I am from Egypt.","I go to school.","It is sunny."],a:0,why:"Where are you from? = أنت منين؟"},
+ {who:"👩 Sara",say:"Nice! Do you like learning English?",q:"جاوب سارة:",opts:["Yes, I love learning English!","No, I am a teacher.","Yesterday."],a:0,why:"سؤال بـ Do you… إجابته Yes/No + جملة."},
+ {who:"🤖 Hamza",say:"How often do you practise?",q:"كم مرة تتدرب؟",opts:["I practise every day.","I practise yesterday.","I am practise."],a:0,why:"How often = كم مرة؛ every day إجابة صحيحة."},
+ {who:"👩 Sara",say:"Amazing! See you tomorrow, then.",q:"ودّع سارة:",opts:["See you tomorrow, Sara!","Good morning.","How are you?"],a:0,why:"See you tomorrow = أشوفك بكرة."}
+];
+var _story=null;
+function gameStory(g){
+ _story={step:0,log:[]};
+ gameShell("💬 قصة محادثة: لقاء سارة وحمزة","💬 Story Chat: Meeting Sara & Hamza",
+  '<div class="peChat" id="stChat"></div><div id="stOpts" style="margin-top:12px"></div>');
+ storyNext();
+}
+function storyNext(){
+ var chat=document.getElementById("stChat"),opts=document.getElementById("stOpts");
+ if(!chat)return;
+ if(_story.step>=STORY.length){
+   var g=gEnsure();g.stats.storyDone++;save();gEvent("story",1);addXP(15);checkBadges();
+   opts.innerHTML='<p class="note" style="text-align:center">🎉 '+L("أنهيت القصة! +15 XP","Story complete! +15 XP")+'</p>'
+     +'<div class="btnrow" style="justify-content:center"><button class="btn gold" onclick="peGGame(\'story\')">🔁 '+L("العب تاني","Play again")+'</button></div>';
+   return;
+ }
+ var s=STORY[_story.step];
+ chat.innerHTML=_story.log.map(function(m){
+   return '<div class="peBubble '+m.cls+'"><b>'+esc(m.who)+'</b><br><span class="en" dir="ltr">'+esc(m.text)+'</span></div>';
+ }).join("")
+ +'<div class="peBubble them"><b>'+esc(s.who)+'</b><br><span class="en" dir="ltr">'+esc(s.say)+'</span>'
+ +' <button class="speakbtn" '+sayAttr(s.say)+'>🔊</button></div>';
+ speak(s.say,0.9);
+ var order=shuffle(s.opts.map(function(o,i){return {o:o,i:i};}));
+ opts.innerHTML='<p class="sub">'+esc(s.q)+'</p><div class="peTiles">'
+  +order.map(function(x){
+     return '<button class="peTile en" onclick="peGStoryPick('+x.i+',this)">'+esc(x.o)+'</button>';
+   }).join("")+'</div><div id="stFb"></div>';
+}
+window.peGStoryPick=function(i,btn){
+ var s=STORY[_story.step],g=gEnsure();
+ if(i===s.a){
+   btn.classList.add("ok");g.stats.correct++;save();gEvent("correct",1);
+   _story.log.push({who:s.who,text:s.say,cls:"them"});
+   _story.log.push({who:L("أنت","You"),text:s.opts[s.a],cls:"me"});
+   _story.step++;speak(s.opts[s.a],0.9);
+   setTimeout(storyNext,600);
+ }else{
+   btn.classList.add("bad");g.stats.wrong++;save();loseHeart();logMistake(s.say,s.opts[s.a]);
+   var fb=document.getElementById("stFb");
+   if(fb)fb.innerHTML='<p class="note">💡 '+esc(s.why)+'</p>';
+ }
+};
+
+/* ---------- Nav + home tile ---------- */
+PAGES.splice(2,0,["path","🗺️","مسار التعلم","Learning Path"]);
+var _origHomeG=RENDER.home;
+RENDER.home=function(){
+ _origHomeG();
+ var el=document.getElementById("page-home");if(!el)return;
+ var g=gEnsure();
+ el.insertAdjacentHTML("afterbegin",
+  '<button class="tile" style="background:linear-gradient(140deg,#0B2455,#0E8895);width:100%;margin-bottom:14px" onclick="go(\'path\')">'
+  +'<span class="ic">🗺️</span><h3>'+L("مسار التعلم والألعاب","Learning Path & Games")+'</h3><p>'
+  +"⭐ "+S.xp+" XP · 💎 "+g.gems+" · 🔥 "+S.streak+" · "+heartsHTML(g)+" · "
+  +L("مسار، مهام يومية، دوري، متجر وألعاب سريعة.","Path, daily quests, league, shop and quick games.")
+  +'</p></button>');
+};
+gEnsure();applyTheme();
+})();
+
 /* ============ INIT ============ */
 try{speakLevel=S.level||"A2";shadowLevel=S.level||"A2";setAccent(S.accent||"en-US");applyLang();refreshHead();window.__peBooted=true;}catch(e){var m=document.getElementById("bootMsg");if(m)m.innerHTML="<b>⚠️ تعذّر بدء التطبيق هنا.</b> افتح الملف في Chrome من قائمة ⋮ وسيعمل كاملًا.";}
 </script>
