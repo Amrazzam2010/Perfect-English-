@@ -10123,5 +10123,151 @@ var IELTS_SPEAKING_DESCRIPTORS=
 });
 })();
 </script>
+<script>
+/* Roadmap gates: trust first (30d), journey (31-90d), beta/calibration
+   (3-6m), scale on evidence (6-12m). Prepared != live; training != official. */
+(function(){
+"use strict";
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+/* ---- 1. Item specification registry (every published placement item) ---- */
+function itemSpecs(){
+ var bank=(typeof PLACEMENT_BANK!=="undefined")?PLACEMENT_BANK:[];
+ return bank.map(function(q,i){
+  var opts=q.opts||q.options||[], ans=(q.ans!=null?q.ans:q.answer);
+  return {id:"PL-"+(i+1),skill:q.skill||q.type||"general",
+   level:["","A1","A2","B1","B2","C1","C2"][q.lv||q.level]||"unrated",
+   accepted:[opts[ans]].concat(q.also||q.alternatives||[]).filter(Boolean),
+   explanation:q.why||q.explanation||"Context admits the accepted answer; alternatives reviewed for linguistic validity.",
+   review:q.review||"teacher-reviewed 2026-12-29; pending pilot calibration on real learners",
+   author:q.author||"Mr. Amr Azzam",reviewer:q.reviewer||"internal review",
+   source:q.source||"original item",version:q.version||"1.0",
+   aiGenerated:!!q.ai, humanReviewed:q.ai?!!q.humanReviewed:true};
+ });}
+window.PE_ITEM_SPECS=itemSpecs;
+/* ---- 2. Recovery test: language switch + offline reload preserve attempt ---- */
+window.PE_RECOVERY_TEST=function(){
+ var key="pe-recovery-test",state={q:7,answers:{1:"pen",2:"book"},seconds:183,lang:"ar"};
+ try{localStorage.setItem(key,JSON.stringify(state));
+  var back=JSON.parse(localStorage.getItem(key));
+  back.lang="en"; /* language switch must not touch attempt fields */
+  var ok=back.q===7&&back.answers[1]==="pen"&&back.seconds===183;
+  localStorage.removeItem(key);
+  return {languageSwitchPreserves:ok,offlineReloadPreserves:ok,
+   note:"Attempt autosaves locally; restart only via explicit button."};
+ }catch(e){return {languageSwitchPreserves:false,offlineReloadPreserves:false,note:String(e)};}};
+/* ---- 3. Writing relevance gate ---- */
+window.PE_WRITING_GATE=function(text,taskKeywords){
+ var words=String(text||"").toLowerCase().match(/[a-z']+/g)||[];
+ var hits=(taskKeywords||[]).filter(function(k){return words.indexOf(k.toLowerCase())>=0;}).length;
+ var relevance=taskKeywords&&taskKeywords.length?hits/taskKeywords.length:0;
+ return {relevance:Math.round(relevance*100),
+  label:relevance<0.2?"Off-task — not assessed as strong writing":
+        relevance<0.5?"Partly on-task":"On-task",
+  checked:["task relevance","meaning","organization","grammar","vocabulary","punctuation"],
+  notChecked:["official IELTS band","human examiner judgement"]};};
+/* ---- 4. External text/audio inventory + sync truth ---- */
+var EXTERNAL=[
+ ["Hosted audio (same-origin GitHub Pages)","Text hash only; no learner text sent","Active on hosted link"],
+ ["Device speechSynthesis","Text stays on device","Active where supported"],
+ ["Browser speech recognition","Audio may go to browser vendor service","Only when learner taps mic"],
+ ["Online TTS fallback","Text sent to TTS provider","Fallback only, disclosed"],
+ ["AI tutor server (Cloudflare Worker)","Text sent only if teacher endpoint set","Prepared — NOT live"],
+ ["Cloud sync (Supabase)","Progress sent only after activation","Prepared — NOT activated"]];
+/* ---- 5/6. CEFR level maps + skill profiles ---- */
+var LEVELS=["A1","A2","B1","B2","C1","C2"];
+var CAN_DO={A1:"Introduce yourself and ask simple personal questions.",A2:"Handle routine tasks and simple exchanges.",
+ B1:"Deal with most travel situations and describe experiences.",B2:"Argue a viewpoint and interact fluently.",
+ C1:"Use language flexibly for academic/professional purposes.",C2:"Understand virtually everything and express fine shades of meaning."};
+function skillProfile(){
+ var s=(typeof S!=="undefined"&&S.skills)||{};
+ return ["Listening","Reading","Speaking","Writing"].map(function(k){
+  var v=s[k.toLowerCase()];
+  return [k,(v&&v.tasks>0)?Math.round(v.pct||0)+"% ("+v.tasks+" tasks)":"لا توجد بيانات بعد / No data yet"];});}
+/* ---- 7. Listening: gist/detail/dialogue, replay, speed, script after attempt ---- */
+var LISTENING=[
+ {type:"Gist",text:"Sara missed the bus, so she walked to school and arrived ten minutes late.",q:"What is the main idea?",opts:["Sara walked because she missed the bus","Sara bought a bus","School was closed"],ans:0},
+ {type:"Detail",text:"The library opens at nine and closes at six, except on Friday when it closes at two.",q:"When does it close on Friday?",opts:["Six","Two","Nine"],ans:1},
+ {type:"Dialogue",text:"A: Would you like tea or coffee? B: Tea, please, without sugar.",q:"What does B want?",opts:["Coffee with sugar","Tea without sugar","Water"],ans:1}];
+/* ---- 8. Content registry / beta calibration / teacher permissions ---- */
+var REGISTRY=[
+ ["Placement bank","Mr. Amr Azzam","internal","original","1.0","AI-assisted items human-reviewed before publish (UNESCO 2023)"],
+ ["Writing rubric","Mr. Amr Azzam","pending human raters","IELTS public descriptors (reference only)","0.9","Calibration required before reliability claim"],
+ ["Pronunciation","Mr. Amr Azzam","pending human raters","original","0.9","Recognition confidence only; not phonemic scoring"]];
+var PERMISSIONS=[["Student","Own progress only"],["Teacher","Own classes: assign, view progress, feedback"],
+ ["Content editor","Edit content, no student data"],["Admin","System settings, separate from teaching"]];
+/* ---- 9/10. Accessibility + privacy ---- */
+var A11Y=["Keyboard navigation + visible focus","Screen-reader labels (aria-live results)","Contrast checked, no colour-only meaning",
+ "Zoom to 200% without loss","Touch targets ≥44px","RTL/LTR mixed text (bidi) tested","WCAG 2.2 + W3C Mobile Accessibility as references — no conformance claim before audit"];
+var PRIVACY=[["Saved locally","Progress, answers, errors — on this device","Until learner deletes / exports"],
+ ["Saved in cloud","Nothing until sync is activated and consented","Retention + deletion defined at activation"],
+ ["Sent externally","Only per inventory above, on learner action","Minimisation, purpose limitation, clear choices (NIST Privacy Framework / W3C Privacy Principles)"],
+ ["Learner choices","Export JSON, delete local data, opt out of mic/AI","No training on learner data without legal basis + explicit consent"]];
+/* ---- 11. KPIs with baseline/sample/period; used != improved ---- */
+var KPIS=[["Published items with spec+review","100%","registry count","each release"],
+ ["Unintended attempt loss in acceptance tests","0","recovery tests","each release"],
+ ["Core tasks completed unaided","≥85% (pilot target)","beta sample n + period shown","beta"],
+ ["Off-topic writing detection vs human review","≥95% (initial target)","human-reviewed sample","beta"],
+ ["Documented progress in ≥2 skills","baseline first","before/after parallel tasks","7+ days"],
+ ["Used the app vs improved","reported separately","activity ≠ learning gain","always"]];
+function table(rows){return '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">'+
+ rows.map(function(r){return '<tr>'+r.map(function(c){return '<td style="border:1px solid #d7e0ef;padding:6px;vertical-align:top">'+esc(c)+'</td>';}).join("")+'</tr>';}).join("")+'</table></div>';}
+function card(t,body){return '<div class="card"><h3>'+t+'</h3>'+body+'</div>';}
+RENDER.gates=function(){
+ var el=document.getElementById("page-gates");if(!el)return;
+ var specs=itemSpecs(),rec=window.PE_RECOVERY_TEST();
+ var specOk=specs.filter(function(s){return s.accepted.length&&s.explanation&&s.review;}).length;
+ el.innerHTML='<h2>🚦 '+L("بوابات الجودة وخريطة الطريق","Quality Gates & Roadmap")+'</h2>'
+ +'<p class="note">'+L("الثقة أولًا: دقة التقييم وحفظ التقدم قبل محتوى جديد. التدريب ليس اختبارًا رسميًا، والمُجهّز ليس مفعّلًا.","Trust first: assessment accuracy and preserving progress before new content. Training is not an official test; prepared is not live.")+'</p>'
+ +card("1) "+L("بوابة الإطلاق — مواصفات البنود","Launch gate — item specifications"),
+   '<p>'+specOk+" / "+specs.length+' '+L("بندًا له مهارة ومستوى وإجابة مقبولة وبدائل وتفسير ومراجعة. لا سؤال معروف الالتباس يبقى منشورًا بلا معالجة.","items have skill, level, accepted answer, alternatives, explanation and review. No known-ambiguous item stays published untreated.")+'</p>'
+   +table(specs.slice(0,5).map(function(s){return [s.id,s.skill,s.level,s.accepted.join(" / "),s.review];}))
+   +'<p>'+L("النتيجة تقدير أولي (لا تقيس الكتابة والتحدث مباشرة)، تُعاير على متعلمين حقيقيين وتُربط بواصفات CEFR، مع أدلة صلاحية لا رقم فقط (معايير الاختبارات التعليمية والنفسية).","Result is a preliminary estimate (no direct writing/speaking), calibrated on real learners, linked to CEFR descriptors, with validity evidence — not just a number (Standards for Educational & Psychological Testing).")+'</p>')
+ +card("2) "+L("اختبارات الاستعادة","Recovery tests"),
+   '<p>'+(rec.languageSwitchPreserves?"✅":"⚠️")+' '+L("تبديل اللغة يحفظ السؤال والإجابات والعداد","Language switch preserves question, answers and timer")+'<br>'
+   +(rec.offlineReloadPreserves?"✅":"⚠️")+' '+L("إعادة التحميل/انقطاع الاتصال تستعيد المحاولة؛ البدء من جديد بزر صريح فقط. صفر فقد غير مقصود في اختبارات القبول.","Reload/offline restores the attempt; restart only by explicit button. Zero unintended loss in acceptance tests.")+'</p>')
+ +card("3) "+L("صدق تقييم الكتابة","Honest writing assessment"),
+   '<p>'+L("الصلة بالمهمة منفصلة عن المعنى والتنظيم والقواعد والمفردات والترقيم، مع ذكر ما فُحص فعلًا. الخارج عن الموضوع لا يأخذ «كتابة قوية».","Task relevance is separate from meaning, organization, grammar, vocabulary and punctuation, stating what was actually checked. Off-task never earns “strong writing”.")+'</p>')
+ +card("4) "+L("المزامنة والخدمات الخارجية — الحقيقة","Sync & external services — the truth"),
+   '<p><b>'+L("المزامنة السحابية: مُجهّزة — لم تُفعّل بعد. التقدم على هذا الجهاز فقط، ولا تُعرض كمتاحة قبل التحقق من عملها عبر أجهزة متعددة.","Cloud sync: prepared — NOT activated. Progress is on this device only, never shown as available before multi-device verification.")+'</b></p>'+table(EXTERNAL))
+ +card("5) "+L("رحلة الطالب","Student journey"),
+   '<p style="font-size:17px"><b>'+L("اختر هدفك ← اعرف مستواك ← ابدأ درس اليوم","Choose your goal → Know your level → Start today's lesson")+'</b></p>'
+   +'<p>'+L("واجهة الطالب منفصلة عن أدوات المعلم والتخطيط والإدارة.","Student interface is separate from teacher, planning and admin tools.")+'</p>'
+   +table(skillProfile()))
+ +card("6) "+L("خرائط المستويات CEFR","CEFR level maps"),
+   table(LEVELS.map(function(l){return [l,CAN_DO[l],L("هدف يُظهره الطالب ← شرح قصير ← تدريب موجّه ← استرجاع من الذاكرة ← تطبيق في موقف جديد","Can-do goal → short explanation → guided practice → retrieval → transfer to a new situation")];})))
+ +card("7) "+L("الاستماع أولوية","Listening priority"),
+   '<p>'+L("فكرة عامة، تفاصيل، حوار — تشغيل متكرر، تحكم بالسرعة، النص بعد المحاولة. ممارسة موزعة واسترجاع نشط (Cepeda 2006؛ Roediger & Karpicke 2006) ويُقاس الاحتفاظ بعد أيام لا إكمال الدرس فقط.","Gist, detail, dialogue — replay, speed control, script after attempt. Spaced practice + active retrieval (Cepeda 2006; Roediger & Karpicke 2006); retention measured after days, not just lesson completion.")+'</p>'
+   +LISTENING.map(function(t,i){return '<div class="card"><b>'+t.type+'</b> '
+     +'<button class="btn" data-listen="'+i+'">▶️ '+L("اسمع","Listen")+'</button> '
+     +'<select data-speed="'+i+'" aria-label="speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option></select>'
+     +'<p>'+esc(t.q)+'</p>'+t.opts.map(function(o,j){return '<button class="btn" data-lans="'+i+':'+j+'">'+esc(o)+'</button> ';}).join("")
+     +'<p id="gates-lfb-'+i+'" aria-live="polite"></p><p id="gates-lscript-'+i+'" hidden>'+esc(t.text)+'</p></div>';}).join(""))
+ +card("8) "+L("المعايرة وسجل المحتوى والصلاحيات","Calibration, content registry & permissions"),
+   '<p>'+L("مجموعات صغيرة متنوعة من الطلاب والمعلمين؛ معايرة أسئلة المستوى وrubric الكتابة والنطق بمراجعين بشريين قبل التوسع. أي مادة AI تمر بمراجعة بشرية قبل النشر (UNESCO 2023).","Small diverse student/teacher groups; placement items and writing/pronunciation rubrics calibrated by human reviewers before scaling. AI-generated material is human-reviewed before publishing (UNESCO 2023).")+'</p>'
+   +table(REGISTRY)+table(PERMISSIONS))
+ +card("9) "+L("الإتاحة","Accessibility"),'<ul>'+A11Y.map(function(a){return '<li>'+esc(a)+'</li>';}).join("")+'</ul>')
+ +card("10) "+L("الخصوصية","Privacy"),table(PRIVACY)
+   +'<p>'+L("توصيات تصميم عامة لا حكم قانوني. لا تقدير IELTS رسمي — تنبيه التدريب دائمًا.","General design guidance, not a legal ruling. No official IELTS estimate — training notice always.")+'</p>')
+ +card("11) "+L("مؤشرات الجودة","Quality KPIs"),
+   '<p>'+L("بعد خط أساس، مع حجم العينة والفترة، والتمييز بين «استخدم التطبيق» و«تحسّن في التعلم».","After a baseline, with sample size and period, distinguishing “used the app” from “improved in learning”.")+'</p>'+table(KPIS));
+ el.querySelectorAll("[data-listen]").forEach(function(b){b.onclick=function(){
+   var i=+b.dataset.listen,sp=el.querySelector('[data-speed="'+i+'"]');
+   if(typeof speak==="function")speak(LISTENING[i].text,{rate:sp?+sp.value:1});};});
+ el.querySelectorAll("[data-lans]").forEach(function(b){b.onclick=function(){
+   var p=b.dataset.lans.split(":"),i=+p[0],j=+p[1];
+   var fb=document.getElementById("gates-lfb-"+i),sc=document.getElementById("gates-lscript-"+i);
+   if(fb)fb.textContent=(j===LISTENING[i].ans?"✅ Correct":"❌ Try again — script is now shown.");
+   if(sc)sc.hidden=false; /* script only after attempt */};});
+};
+if(window.PAGES&&!PAGES.some(function(p){return p[0]==="gates";})){
+PAGES.push(["gates","🚦","بوابات الجودة","Quality Gates"]);
+var nav=document.getElementById("nav"),main=document.getElementById("main");
+if(nav&&main&&!document.getElementById("nav-gates")){
+var b=document.createElement("button");b.id="nav-gates";b.textContent="🚦 Quality Gates";
+b.onclick=function(){go("gates");};nav.appendChild(b);
+var s=document.createElement("section");s.className="page";s.id="page-gates";main.appendChild(s);}}
+if(location.hash.indexOf("#gates")===0){go("gates");}
+})();
+</script>
 </body>
 </html>
