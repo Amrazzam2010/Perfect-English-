@@ -3831,7 +3831,7 @@ var EXAM_P3=[
  ["Health and lifestyle",["Why are people less healthy today than in the past?","Should fast food be taxed to improve public health?","What can schools do to encourage a healthy lifestyle?"]]
 ];
 var EXAM_INTRO="Welcome to the IELTS Speaking test. I am your examiner. I will ask you questions in three parts, one question at a time, and I will not interrupt you. Please speak naturally, and do not use memorised answers. Let us begin with Part One.";
-var examState={stage:"intro",p1:0,p1q:0,p2:0,p3:0,p3q:0,answers:[],target:7,timer:null,seconds:0};
+var examState={stage:"intro",p1:0,p1q:0,p2:0,p3:0,p3q:0,answers:[],target:7,timer:null,seconds:0,currentAudio:[]};
 function examQuestions(){
  var qs=[{part:"Part 1",topic:EXAM_P1[examState.p1][0],q:EXAM_P1[examState.p1][1][examState.p1q]}];
  return qs;
@@ -3844,11 +3844,11 @@ function examCurrent(){
 }
 RENDER.examiner=function(){
  var h=secHead("🎓 ممتحن IELTS Speaking","🎓 IELTS Speaking Examiner",
-  "محاكاة حقيقية: أسئلة بالصوت واحدًا واحدًا، نموذج بريطاني، إجابة بالميكروفون دون مقاطعة، وتقدير Band صارم وصادق مع خطة تطوير.",
-  "A realistic simulation: voice questions one at a time, a British model, mic answers with no interruption, and an honest strict band estimate with a development plan.");
+  "محاكاة تدريبية: أسئلة بالصوت واحدًا واحدًا، إجابة بالميكروفون دون مقاطعة، وتقدير تدريبي لكل معيار مع الأدلة وخطة تطوير — ليس Band موثوقًا حتى يُتحقق منه مقابل ممتحنين مؤهلين.",
+  "A training simulation: voice questions one at a time, mic answers with no interruption, and a training estimate per criterion with evidence and a development plan — not a reliable Band until validated against qualified examiners.");
  h+='<div class="card"><h3>🎯 '+L("الـBand المستهدف","Target band")+'</h3><div class="chips">'+
   [5.5,6,6.5,7,7.5,8].map(function(b){return '<button class="chip'+(examState.target===b?" on":"")+'" onclick="examState.target='+b+';RENDER.examiner()">Band '+b+'</button>';}).join("")+'</div>';
- h+='<p class="sub">'+L("المعايير الرسمية: الطلاقة والترابط، المفردات، القواعد، النطق — كل معيار من 9. التقدير هنا تقدير تدريبي وليس نتيجة رسمية.","Official criteria: Fluency and Coherence, Lexical Resource, Grammatical Range and Accuracy, Pronunciation — each out of 9. This is a training estimate, not an official result.")+'</p>';
+ h+='<p class="sub">'+L("المعايير: الطلاقة والترابط، المفردات، القواعد، النطق. النتيجة «تقدير تدريبي» فقط، وليست Band موثوقًا ولا نتيجة IELTS رسمية حتى تُقارن بتقييم ممتحنين مؤهلين. النطق لا يُقيَّم من النص أبدًا.","Criteria: Fluency and Coherence, Lexical Resource, Grammatical Range and Accuracy, Pronunciation. This is a training estimate only — not a reliable Band or an official IELTS result until validated against qualified examiners. Pronunciation is never scored from text.")+'</p>';
  if(examState.stage==="intro"){
   h+='<div class="btnrow"><button class="btn gold" onclick="examStart()">▶️ '+L("ابدأ اختبار المحاكاة","Start the mock test")+'</button>';
   h+='<button class="speakbtn" '+sayAttr(EXAM_INTRO)+'>🔊 '+L("اسمع مقدمة الممتحن","Hear the examiner introduction")+'</button></div>';
@@ -3870,21 +3870,67 @@ RENDER.examiner=function(){
  h+='</div>';
  document.getElementById("page-examiner").innerHTML=h;
  var mic=document.getElementById("examMic");
- if(mic)mic.onclick=function(){
-  var ta=document.getElementById("examAnswer");
-  listen(this,function(txt){ta.value=(ta.value?ta.value+" ":"")+txt;},document.getElementById("examStatus"));
- };
+ if(mic)mic.onclick=function(){examListen(this);};
  if(examState.stage==="done")examShowResult();
 };
+
+/* Actual-audio capture for the examiner: recognition transcript+confidence,
+   recording duration, and (where the browser allows) WebAudio silence/pause analysis.
+   Typed answers produce NO audio evidence and pronunciation stays unassessed. */
+function examListen(btn){
+ var ta=document.getElementById("examAnswer"),statusEl=document.getElementById("examStatus");
+ if(!SR){var m=L("🎙️ الميكروفون غير متاح في هذا المتصفح. جرّب Chrome على الكمبيوتر أو أندرويد، أو اكتب إجابتك — لكن النطق لن يُقيَّم من النص.","🎙️ Microphone speech recognition is not available in this browser. Try Chrome on desktop/Android, or type — but pronunciation will not be scored from text.");
+  if(statusEl){statusEl.textContent=m;statusEl.className="note";statusEl.style.display="block";}else alertBox(m);return;}
+ var rec=new SR();rec.lang=(typeof S!=="undefined"&&S.accent)?S.accent:"en-GB";rec.interimResults=true;rec.maxAlternatives=1;
+ var seg={source:"mic",transcript:"",confidence:null,confWords:0,durationSec:0,speechSec:null,silenceSec:null,pauses:null,longPauses:null,analyser:false};
+ var t0=Date.now(),stream=null,ctx=null,sampleTimer=null,silenceRun=0,heard=false,pauseCounted=false,speechSec=0,silenceSec=0,pauses=0,longPauses=0;
+ btn.classList.add("listening");var old=btn.textContent;btn.textContent="🔴 "+L("بسمعك… اتكلم دلوقتي","Listening… speak now");
+ if(statusEl){statusEl.textContent=L("🎙️ بسجل وبحلل الصوت: المدة والسرعة والسكوت والتوقفات…","🎙️ Recording and analysing audio: duration, rate, silence and pauses…");statusEl.className="note teal";statusEl.style.display="block";}
+ var AC=window.AudioContext||window.webkitAudioContext;
+ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&AC){
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
+   stream=st;ctx=new AC();var src=ctx.createMediaStreamSource(st),an=ctx.createAnalyser();an.fftSize=1024;src.connect(an);
+   var buf=new Float32Array(an.fftSize);seg.analyser=true;
+   sampleTimer=setInterval(function(){an.getFloatTimeDomainData(buf);var sum=0;for(var i=0;i<buf.length;i++)sum+=buf[i]*buf[i];
+    var rms=Math.sqrt(sum/buf.length);
+    if(rms>0.025){speechSec+=0.1;heard=true;silenceRun=0;pauseCounted=false;}
+    else{silenceSec+=0.1;if(heard){silenceRun+=0.1;
+      if(silenceRun>=0.6&&!pauseCounted){pauses++;pauseCounted=true;}
+      if(silenceRun>=1.5&&pauseCounted===true){longPauses++;pauseCounted="long";}}}} ,100);
+  }).catch(function(){/* analyser unavailable: recognition timing/confidence still captured */});
+ }
+ rec.onresult=function(e){
+  for(var i=e.resultIndex;i<e.results.length;i++){var r=e.results[i];
+   if(r.isFinal){var txt=(r[0].transcript||"").trim();if(!txt)continue;
+    seg.transcript=(seg.transcript?seg.transcript+" ":"")+txt;
+    if(ta)ta.value=(ta.value?ta.value.trim()+" ":"")+txt;
+    var c=r[0].confidence,wc=wordsOf(txt).length;
+    if(typeof c==="number"&&c>0){seg.confidence=((seg.confidence||0)*seg.confWords+c*wc)/(seg.confWords+wc);seg.confWords+=wc;}
+   }} };
+ rec.onerror=function(e){if(statusEl){statusEl.textContent=L("لم أستطع سماعك (","Could not hear you (")+e.error+L("). تأكد من إذن الميكروفون وجرّب تاني.","). Check microphone permission and try again.");statusEl.className="note";statusEl.style.display="block";}};
+ rec.onend=function(){
+  seg.durationSec=Math.round((Date.now()-t0)/100)/10;
+  if(seg.analyser){seg.speechSec=Math.round(speechSec*10)/10;seg.silenceSec=Math.round(silenceSec*10)/10;seg.pauses=pauses;seg.longPauses=longPauses;}
+  if(sampleTimer)clearInterval(sampleTimer);
+  if(stream)stream.getTracks().forEach(function(t){t.stop();});
+  if(ctx&&ctx.close)ctx.close();
+  btn.classList.remove("listening");btn.textContent=old;
+  if(seg.transcript){examState.currentAudio=examState.currentAudio||[];examState.currentAudio.push(seg);
+   if(statusEl){statusEl.textContent=L("✅ اتسجل الصوت: ","✅ Audio captured: ")+seg.durationSec+"s"+(seg.pauses!==null?L(" · توقفات: "," · pauses: ")+seg.pauses:"")+(seg.confidence?L(" · ثقة التعرف: "," · recognition confidence: ")+Math.round(seg.confidence*100)+"%":L(" · لا توجد ثقة تعرف، فلن يُقيَّم النطق"," · no recognition confidence, so pronunciation will not be scored"));
+    statusEl.className="note teal";statusEl.style.display="block";}}
+ };
+ try{rec.start();}catch(e){btn.classList.remove("listening");btn.textContent=old;}
+}
+
 function examStart(){
- examState.stage="p1";examState.answers=[];
+ examState.stage="p1";examState.answers=[];examState.currentAudio=[];
  examState.p1=Math.floor(Math.random()*EXAM_P1.length);examState.p1q=0;
  examState.p2=Math.floor(Math.random()*EXAM_P2.length);
  examState.p3=Math.floor(Math.random()*EXAM_P3.length);examState.p3q=0;
  RENDER.examiner();
  speak(EXAM_INTRO+" "+examCurrent().q,0.95);
 }
-function examReset(){examState.stage="intro";examState.answers=[];RENDER.examiner();}
+function examReset(){examState.stage="intro";examState.answers=[];examState.currentAudio=[];RENDER.examiner();}
 function examPrep(){
  var left=60;clearInterval(examState.timer);
  speak("You have one minute to prepare. You may make notes.",0.95);
@@ -3897,7 +3943,7 @@ function examPrep(){
 function examNext(){
  var ta=document.getElementById("examAnswer");
  var cur=examCurrent();
- examState.answers.push({part:cur.part,q:cur.q,a:ta?ta.value.trim():""});
+ examState.answers.push({part:cur.part,topic:cur.topic,q:cur.q,a:ta?ta.value.trim():"",audio:examState.currentAudio||[]});examState.currentAudio=[];
  clearInterval(examState.timer);
  if(examState.stage==="p1"){
   examState.p1q++;
@@ -3914,57 +3960,179 @@ function examNext(){
   speak((examState.stage==="p2"?"Now Part Two. Here is your cue card. ":"")+n.q,0.95);
  }
 }
-function examScore(){
- var text=examState.answers.map(function(x){return x.a;}).join(" ");
- var w=wordsOf(text),uniq={};w.forEach(function(x){uniq[x]=1;});
- var uq=Object.keys(uniq).length;
- var sents=text.split(/[.!?]+/).filter(function(s){return s.trim().length>2;}).length;
- var links=(text.toLowerCase().match(/\b(because|however|firstly|secondly|finally|for example|in addition|on the other hand|therefore|although|moreover|in my opinion)\b/g)||[]).length;
- var complex=(text.toLowerCase().match(/\b(which|who|that|although|because|if|when|while|whereas|despite|unless)\b/g)||[]).length;
- var errors=basicChecks(text).length;
- var fillers=fillerCount(text);
- var avg=w.length/Math.max(1,examState.answers.length);
+/* IELTS Speaking training estimate — rebuilt.
+   Principles: length alone earns nothing beyond adequate development;
+   coherence/relevance/repetition cap rambling; pronunciation comes ONLY
+   from actual microphone recognition confidence, never from text. */
+function examScore(answers){
+ answers=answers||examState.answers||[];
+ var STOP={};("the a an and or but if of to in on at for with from by is are was were be been being i you he she it we they my your his her our their me him them us this that these those there here what when where who whom why how do does did done have has had can could will would should may might must shall not no yes very really just also than then so as about into over after before between out up down off again once only own same too s t don should now").split(" ").forEach(function(w){STOP[w]=1;});
+ function content(t){return wordsOf(t||"").filter(function(w){return w.length>2&&!STOP[w];});}
  function clamp(x){return Math.max(3.5,Math.min(8.5,Math.round(x*2)/2));}
- var fluency=clamp(4+(avg>=90?2.5:avg>=65?2:avg>=45?1.5:avg>=30?1:0.5)+(links>=6?1:links>=3?0.5:0)-(fillers>=8?0.5:0));
- var lexical=clamp(4+(uq>=220?2.5:uq>=160?2:uq>=110?1.5:uq>=70?1:0.5));
- var grammar=clamp(4+(complex>=14?2:complex>=9?1.5:complex>=5?1:0.5)-(errors>=5?1:errors>=3?0.5:0));
- var pron=clamp((fluency+lexical)/2-0.5);
- var overall=clamp((fluency+lexical+grammar+pron)/4);
- return {words:w.length,unique:uq,sentences:sents,links:links,complex:complex,errors:errors,fillers:fillers,avg:Math.round(avg),
-  fluency:fluency,lexical:lexical,grammar:grammar,pron:pron,overall:overall,tips:basicChecks(text)};
+ function countRe(t,re){var m=(t||"").toLowerCase().match(re);return m?m.length:0;}
+ var text=answers.map(function(x){return x.a||"";}).join(" ");
+ var w=wordsOf(text),uniq={},freq={};
+ w.forEach(function(x){uniq[x]=1;freq[x]=(freq[x]||0)+1;});
+ var uq=Object.keys(uniq).length,n=Math.max(1,answers.length),avg=w.length/n;
+ var sents=text.split(/[.!?]+/).filter(function(x){return x.trim().length>2;}).length;
+ /* relevance to each question + development */
+ var relSum=0,devSum=0,matchedTopic={};
+ answers.forEach(function(x){
+  var qWords={},ansSet={};
+  content((x.q||"")+" "+(x.topic||"")).forEach(function(v){qWords[v]=1;});
+  content(x.a).forEach(function(v){ansSet[v]=1;});
+  var matched=0;Object.keys(qWords).forEach(function(v){if(ansSet[v]){matched++;matchedTopic[v]=1;}});
+  relSum+=Math.min(1,matched/4);
+  var sc=(x.a||"").split(/[.!?]+/).filter(function(v){return v.trim().length>2;}).length;
+  var dev=Math.min(1,sc/4);
+  if(/\b(because|for example|for instance|such as|as a result|that is why|in fact)\b/i.test(x.a||""))dev=Math.min(1,dev+0.25);
+  devSum+=dev;
+ });
+ var relevance=answers.length?relSum/answers.length:0,development=answers.length?devSum/answers.length:0;
+ /* repetition: repeated content words + repeated bigrams */
+ var cw=content(text),cfreq={};cw.forEach(function(v){cfreq[v]=(cfreq[v]||0)+1;});
+ var repeated=0;Object.keys(cfreq).forEach(function(v){if(cfreq[v]>2)repeated+=cfreq[v]-2;});
+ var repetition=cw.length?repeated/cw.length:0;
+ var big={},bigRep=0;for(var i=0;i+1<w.length;i++){var b=w[i]+" "+w[i+1];big[b]=(big[b]||0)+1;if(big[b]===3)bigRep++;}
+ /* linking: variety rewarded, density capped/penalised */
+ var LINKERS=["because","however","although","whereas","therefore","consequently","for example","for instance","in addition","moreover","furthermore","on the other hand","in contrast","firstly","secondly","finally","in my opinion","as a result","in fact","actually","meanwhile","nevertheless","despite","in spite of","so that","in order to","such as"];
+ var low=text.toLowerCase(),linkVar=0,linkCount=0;
+ LINKERS.forEach(function(l){var c=low.split(l).length-1;if(c>0){linkVar++;linkCount+=c;}});
+ var linkDensity=w.length?linkCount/w.length*100:0;
+ var fillers=fillerCount(text),fillerDensity=w.length?fillers/w.length*100:0;
+ /* actual audio evidence */
+ var segs=[];answers.forEach(function(x){(x.audio||[]).forEach(function(g){if(g&&g.source==="mic")segs.push(g);});});
+ var micWords=0,duration=0,silence=0,pauses=0,longPauses=0,confSum=0,confWords=0,analyserSegs=0;
+ segs.forEach(function(g){micWords+=wordsOf(g.transcript||"").length;duration+=g.durationSec||0;
+  if(g.silenceSec!==null&&g.silenceSec!==undefined){silence+=g.silenceSec;pauses+=g.pauses||0;longPauses+=g.longPauses||0;analyserSegs++;}
+  if(g.confidence&&g.confWords){confSum+=g.confidence*g.confWords;confWords+=g.confWords;}});
+ var wpm=duration>=10?micWords/(duration/60):null;
+ var pauseRatio=analyserSegs&&duration?silence/duration:null;
+ var pausesPerMin=analyserSegs&&duration?pauses/(duration/60):null;
+ var confidence=confWords?confSum/confWords:null;
+ var micCoverage=w.length?micWords/w.length:0;
+ /* ---- Fluency & Coherence ---- */
+ var flu=4.5+development*1.1+relevance*1.0+Math.min(0.6,linkVar*0.12);
+ if(linkDensity>9)flu-=0.5;
+ if(repetition>0.35)flu-=1.0;else if(repetition>0.25)flu-=0.6;else if(repetition>0.18)flu-=0.3;
+ if(bigRep>=3)flu-=0.4;
+ if(fillerDensity>6)flu-=0.8;else if(fillerDensity>3)flu-=0.4;
+ if(relevance<0.15)flu-=0.8;
+ if(wpm!==null){if(wpm>=110&&wpm<=160)flu+=0.5;else if(wpm>=90&&wpm<=180)flu+=0.25;else if(wpm<70||wpm>200)flu-=0.6;}
+ if(pauseRatio!==null){if(pauseRatio<=0.18)flu+=0.4;else if(pauseRatio<=0.30)flu+=0.1;else if(pauseRatio>0.45)flu-=0.8;}
+ if(pausesPerMin!==null&&pausesPerMin>8)flu-=0.5;
+ if(longPauses>=4)flu-=0.3;
+ var caps=[];
+ if(avg>130&&(relevance<0.35||repetition>0.25)){flu=Math.min(flu,5.5);caps.push(L("سقف الطلاقة 5.5: إجابات طويلة لكن ضعيفة الصلة بالسؤال أو مكررة — الطول وحده لا يرفع الدرجة.","Fluency capped at 5.5: long answers with weak question relevance or heavy repetition — length alone earns no credit."));}
+ if(avg>180&&!(relevance>=0.75&&repetition<=0.15)){flu=Math.min(flu,6);caps.push(L("سقف الطلاقة 6: إسهاب طويل دون ترابط كافٍ.","Fluency capped at 6: very long answers without sufficient coherence."));}
+ if(avg<25)flu=Math.min(flu,5);if(avg<12)flu=Math.min(flu,4.5);
+ flu=clamp(flu);
+ /* ---- Lexical Resource ---- */
+ var adjTTR=w.length?uq/Math.sqrt(w.length):0;
+ var ADV=["significant","considerable","essential","crucial","beneficial","detrimental","inevitable","fundamental","substantial","inefficient","sustainable","contemporary","particularly","generally","tend to","in terms of","a wide range of","play a role","take into account","as a result of","due to","in contrast","whereas","nevertheless","consequently","approximately","approximately","majority","minority","perspective","environment","technology","education","government","society","development","opportunity","experience","challenge","advantage","disadvantage","influence","impact","require","provide","support","improve","increase","reduce","affect","allow","enable","encourage"];
+ var advSet={};ADV.forEach(function(v){if(low.indexOf(v)>=0)advSet[v]=1;});
+ var advCount=Object.keys(advSet).length;
+ var COLLOC=["make a decision","take part","pay attention","have an impact","play a role","a wide range of","in my opinion","as a result","take into account","in terms of","tend to","lead to","result in","depend on","focus on","deal with","come up with","look forward to","be interested in","be responsible for"];
+ var colloc=0;COLLOC.forEach(function(v){if(low.indexOf(v)>=0)colloc++;});
+ var topicCount=Object.keys(matchedTopic).length;
+ var lex=4.2+(adjTTR>=9?1.2:adjTTR>=7.5?0.9:adjTTR>=6?0.6:adjTTR>=4.5?0.3:0)
+  +(advCount>=10?0.9:advCount>=6?0.6:advCount>=3?0.35:advCount>=1?0.15:0)
+  +(colloc>=4?0.6:colloc>=2?0.35:colloc>=1?0.15:0)
+  +(topicCount>=6?0.4:topicCount>=3?0.2:0);
+ if(repetition>0.35)lex-=1.0;else if(repetition>0.25)lex-=0.6;else if(repetition>0.18)lex-=0.3;
+ if(w.length<60)lex=Math.min(lex,5.5);
+ lex=clamp(lex);
+ /* ---- Grammatical Range & Accuracy ---- */
+ var STRUCT=[
+  ["relative clause",/\b(which|who|whom|whose|where)\b/i],["conditional",/\bif\b[^.!?]*\b(would|could|will|might)\b/i],
+  ["passive",/\b(is|are|was|were|be|been|being)\s+\w+(ed|en)\b/i],["present perfect",/\b(have|has)\s+\w+(ed|en)\b/i],
+  ["past perfect / narrative",/\b(had|was|were)\s+\w+(ing|ed|en)\b/i],["modal",/\b(should|could|would|might|must|ought to)\b/i],
+  ["comparative",/\b(more|less|better|worse|bigger|smaller|faster|easier)\b[^.!?]*\bthan\b/i],
+  ["concession",/\b(although|though|even though|despite|in spite of|whereas)\b/i],
+  ["purpose/result",/\b(so that|in order to|therefore|consequently|as a result)\b/i],
+  ["gerund/infinitive pattern",/\b(enjoy|avoid|consider|decide|hope|plan|want|need)\s+(to\s+\w+|\w+ing)\b/i]];
+ var structTypes=STRUCT.filter(function(x){return x[1].test(text);}).map(function(x){return x[0];});
+ var ERRORS=[/\bi (is|are|were)\b/gi,/\b(he|she|it) (go|do|have|play|like|want|need|work|live|study)\b/gi,/\bthey was\b/gi,/\bmore (better|easier|faster|bigger)\b/gi,/\b(did|didn't|did not) (went|came|saw|took|gave)\b/gi,/\bhave (went|came|did|ate)\b/gi,/\bi am agree\b/gi,/\bdepends of\b/gi,/\bmarried with\b/gi,/\bdiscuss about\b/gi,/\b(peoples|childrens|informations|advices|furnitures)\b/gi,/\bmany (money|information|advice)\b/gi,/\bmuch (people|students|children)\b/gi,/\byesterday i (go|come|see|take)\b/gi,/\bwill (goes|comes|does|is)\b/gi,/\b(can|must|should|could) to\b/gi,/\bbecause of i\b/gi,/\bdespite of\b/gi,/\bmost (easiest|best|biggest)\b/gi,/\b(he|she|it) don't\b/gi,/\bi doesn't\b/gi,/\ba (hour|honest)\b/gi];
+ var errCount=0;ERRORS.forEach(function(re){errCount+=countRe(text,re);});
+ var errDensity=w.length?errCount/w.length*100:0;
+ var gram=4.3+(structTypes.length>=7?1.4:structTypes.length>=5?1.1:structTypes.length>=3?0.7:structTypes.length>=2?0.4:0)
+  +(errDensity<=0.5?0.8:errDensity<=1.5?0.4:errDensity<=3?0:errDensity<=5?-0.7:-1.2);
+ if(errDensity>5)gram=Math.min(gram,5);else if(errDensity>3)gram=Math.min(gram,5.5);
+ if(w.length<60)gram=Math.min(gram,5.5);
+ gram=clamp(gram);
+ /* ---- Pronunciation: ONLY actual mic recognition confidence ---- */
+ var pron=null,pronAssessed=false;
+ if(confidence!==null&&confWords>=30&&micCoverage>=0.5){
+  pronAssessed=true;
+  pron=confidence>=0.95?8:confidence>=0.90?7.5:confidence>=0.85?7:confidence>=0.80?6.5:confidence>=0.70?6:confidence>=0.60?5.5:confidence>=0.50?5:4.5;
+ }
+ /* ---- Overall: average of ASSESSED criteria only, with caps ---- */
+ var assessed=[flu,lex,gram];if(pronAssessed)assessed.push(pron);
+ var overall=assessed.reduce(function(a,b){return a+b;},0)/assessed.length;
+ if(relevance<0.20){overall=Math.min(overall,5.5);caps.push(L("سقف عام 5.5: الإجابات لا ترد على الأسئلة فعليًا.","Overall capped at 5.5: answers do not actually address the questions."));}
+ if(repetition>0.35){overall=Math.min(overall,6);caps.push(L("سقف عام 6: تكرار شديد للمفردات والأفكار.","Overall capped at 6: severe repetition of words and ideas."));}
+ if(Math.min.apply(null,assessed)<=4.5)overall=Math.min(overall,5.5);
+ if(flu<=5)overall=Math.min(overall,6);
+ overall=clamp(overall);
+ var ev={
+  fluency:[L("صلة الإجابة بالسؤال: ","Question relevance: ")+Math.round(relevance*100)+"% · "+L("تطوير الإجابة (سبب/مثال/تفصيل): ","Answer development: ")+Math.round(development*100)+"%",
+   L("روابط متنوعة: ","Linker variety: ")+linkVar+" ("+linkDensity.toFixed(1)+"/100 "+L("كلمة","words")+") · "+L("تكرار: ","Repetition: ")+Math.round(repetition*100)+"% · "+L("حشو: ","Fillers: ")+fillerDensity.toFixed(1)+"/100",
+   wpm!==null?L("سرعة الكلام الفعلية: ","Actual speech rate: ")+Math.round(wpm)+" wpm · "+L("المدة: ","Duration: ")+Math.round(duration)+"s"+(pauseRatio!==null?L(" · نسبة السكوت: "," · silence: ")+Math.round(pauseRatio*100)+"% · "+L("توقفات: ","pauses: ")+pauses+" ("+L("طويلة","long")+": "+longPauses+")":L(" · تحليل السكوت غير متاح في هذا المتصفح"," · silence analysis unavailable in this browser"))
+    :L("لا توجد مدة صوت مسجلة، فلم تُحسب سرعة الكلام أو التوقفات.","No recorded audio duration, so speech rate and pauses were not scored.")],
+  lexical:[L("تنوع مفردات معدّل بالطول: ","Length-adjusted vocabulary variety: ")+adjTTR.toFixed(1)+" · "+L("كلمات مختلفة: ","different words: ")+uq+"/"+w.length,
+   L("مفردات أكاديمية/موضوعية في سياقها: ","Academic/topic vocabulary in context: ")+advCount+" · "+L("تراكيب ثابتة: ","collocations: ")+colloc+" · "+L("مفردات من موضوع السؤال: ","question-topic words used: ")+topicCount,
+   L("خصم التكرار: ","Repetition penalty basis: ")+Math.round(repetition*100)+"%"],
+  grammar:[L("أنواع تراكيب ظهرت فعلًا: ","Structure types actually used: ")+structTypes.length+(structTypes.length?" ("+structTypes.join(", ")+")":""),
+   L("أخطاء مكتشفة بقواعد فحص: ","Pattern errors detected: ")+errCount+" ("+errDensity.toFixed(1)+"/100 "+L("كلمة","words")+L(") — الفحص لا يلتقط كل خطأ."," ) — pattern checking cannot catch every error.")],
+  pron:pronAssessed?[L("من صوت الميكروفون فقط: ثقة التعرف على الكلام ","From microphone audio only: speech-recognition confidence ")+Math.round(confidence*100)+"% "+L("على ","over ")+confWords+L(" كلمة، وتغطية الميكروفون "," words, mic coverage ")+Math.round(micCoverage*100)+"%",
+    L("هذا مؤشر وضوح/قابلية فهم، وليس تحليلًا صوتيًا لكل صوت (phoneme) ولا نبرة أو تنغيم.","This is an intelligibility proxy, not phoneme-level, stress or intonation analysis.")]
+   :[L("غير مقيّمة من النص: لا توجد ثقة تعرف صوتي كافية من الميكروفون، فاستُبعدت وأُعيد توزيع الوزن على المعايير الثلاثة الأخرى.","Not assessed from text: insufficient microphone recognition confidence, so it was excluded and the other three criteria were reweighted.")]
+ };
+ return {words:w.length,unique:uq,sentences:sents,links:linkCount,linkVariety:linkVar,complex:structTypes.length,
+  errors:errCount,errorDensity:Math.round(errDensity*10)/10,fillers:fillers,avg:Math.round(avg),
+  relevance:Math.round(relevance*100)/100,development:Math.round(development*100)/100,repetition:Math.round(repetition*100)/100,
+  wpm:wpm===null?null:Math.round(wpm),durationSec:Math.round(duration),pauseRatio:pauseRatio===null?null:Math.round(pauseRatio*100)/100,
+  pauses:analyserSegs?pauses:null,longPauses:analyserSegs?longPauses:null,confidence:confidence===null?null:Math.round(confidence*100)/100,
+  micCoverage:Math.round(micCoverage*100)/100,fluency:flu,lexical:lex,grammar:gram,pron:pron,pronAssessed:pronAssessed,
+  assessedCount:assessed.length,overall:overall,caps:caps,evidence:ev,tips:basicChecks(text)};
 }
 function examShowResult(){
  var el=document.getElementById("examResult");if(!el)return;
  var r=examScore(),target=examState.target,gap=Math.max(0,target-r.overall);
  var crit=[
-  ["Fluency and Coherence",r.fluency,"Speaking Coach + Shadowing + Tongue Twisters: one timed answer daily, extend every answer with a reason and an example."],
-  ["Lexical Resource",r.lexical,"Vocabulary section: learn 10 words a day with examples, then use 3 of them in your next speaking answer."],
-  ["Grammatical Range and Accuracy",r.grammar,"Grammar lessons A1–C2: one lesson a day, then record 5 sentences using that structure."],
-  ["Pronunciation",r.pron,"Pronunciation pairs + Tongue Twisters: listen, repeat slowly, then record yourself with the mic and compare."]
+  ["Fluency and Coherence",r.fluency,r.evidence.fluency,"Speaking Coach + Shadowing: answer the exact question, then reason + example; record and cut long pauses and repetition."],
+  ["Lexical Resource",r.lexical,r.evidence.lexical,"Vocabulary: learn collocations in context and reuse 3 in your next answer; paraphrase instead of repeating."],
+  ["Grammatical Range and Accuracy",r.grammar,r.evidence.grammar,"Grammar A1–C2: one structure a day, then record 5 sentences using it accurately."],
+  ["Pronunciation",r.pron,r.evidence.pron,"Pronunciation Coach + Tongue Twisters, then retake by microphone so pronunciation can actually be assessed."]
  ];
- crit.sort(function(a,b){return a[1]-b[1];});
+ var assessedCrit=crit.filter(function(c){return c[1]!==null;}).sort(function(a,b){return a[1]-b[1];});
  var weeks=gap<=0?1:gap<=0.5?4:gap<=1?8:12;
- var h='<div class="note teal en" dir="ltr" style="text-align:left">📊 <b>Estimated overall band: '+r.overall+'</b> · Target: '+target+(gap>0?' · Gap: '+gap:' · Target reached — aim half a band higher next time.')+
-  '<br>Words spoken/typed: '+r.words+' · Different words: '+r.unique+' · Average per answer: '+r.avg+' words · Linking words: '+r.links+' · Fillers: '+r.fillers+
-  '<br>Honest strict estimate from your answers in this app — not an official IELTS result. Pronunciation is estimated from fluency and vocabulary because the app cannot hear every sound.</div>';
- h+='<h3>📋 Criteria</h3>'+crit.map(function(c){
-  return '<div class="wordrow"><span class="en" dir="ltr"><b>'+c[0]+'</b></span><span class="tag '+(c[1]>=target?"gold":"")+'">Band '+c[1]+'</span></div>';
+ var h='<div class="note teal"><b>'+L("تقدير تدريبي عام: ","Training estimate overall: ")+r.overall+'</b> · '+L("الهدف: ","Target: ")+target+(gap>0?' · '+L("الفجوة: ","Gap: ")+gap:'')+
+  '<br>'+L("هذا «تقدير تدريبي» فقط — ليس Band موثوقًا ولا نتيجة IELTS رسمية، ولن يصبح موثوقًا حتى يُتحقق منه مقابل تقييم ممتحنين مؤهلين على عينات حقيقية.","This is a training estimate only — not a reliable Band or an official IELTS result, and it will not be reliable until validated against qualified examiners on real samples.")+
+  '<br>'+L("المعايير المحسوبة: ","Criteria included: ")+r.assessedCount+"/4"+(r.pronAssessed?"":" · "+L("النطق غير مقيّم من النص ومستبعد من المتوسط.","Pronunciation not assessed from text and excluded from the average."))+
+  '<br>'+L("كلمات: ","Words: ")+r.words+' · '+L("متوسط الإجابة: ","average answer: ")+r.avg+' · '+L("صلة بالسؤال: ","relevance: ")+Math.round(r.relevance*100)+'% · '+L("تكرار: ","repetition: ")+Math.round(r.repetition*100)+'%'+
+  (r.wpm!==null?'<br>'+L("صوت فعلي: ","Actual audio: ")+r.durationSec+'s · '+r.wpm+' wpm'+(r.pauseRatio!==null?' · '+L("سكوت: ","silence: ")+Math.round(r.pauseRatio*100)+'% · '+L("توقفات: ","pauses: ")+r.pauses:''):'')+'</div>';
+ if(r.caps.length)h+='<div class="tip">'+r.caps.map(esc).join("<br>")+'</div>';
+ h+='<h3>📋 '+L("المعايير والأدلة","Criteria and evidence")+'</h3>'+crit.map(function(c){
+  return '<div class="wordrow" style="align-items:flex-start"><span><b>'+c[0]+'</b><br><small>'+c[2].map(esc).join("<br>")+'</small></span>'+
+   '<span class="tag '+(c[1]!==null&&c[1]>=target?"gold":"")+'">'+(c[1]===null?L("غير مقيّمة من النص","Not assessed from text"):"~"+c[1])+'</span></div>';
  }).join("");
  if(r.tips.length)h+='<div class="tip en" dir="ltr" style="text-align:left">⚠️ Fix these first: '+r.tips.map(esc).join(" ")+'</div>';
- h+='<h3>🗓️ Development plan to Band '+target+' ('+weeks+' week'+(weeks>1?"s":"")+')</h3>';
- h+='<p class="en" dir="ltr" style="text-align:left"><b>Weakest first:</b> '+crit[0][0]+' (Band '+crit[0][1]+'), then '+crit[1][0]+' (Band '+crit[1][1]+').</p>';
+ h+='<h3>🗓️ '+L("خطة تطوير الأضعف أولًا","Weakest-first development plan")+' ('+weeks+' '+L("أسابيع","weeks")+')</h3>';
  h+='<ul class="en" dir="ltr" style="text-align:left;line-height:1.9">'+
-  crit.map(function(c){return '<li><b>'+c[0]+' (Band '+c[1]+'):</b> '+c[2]+'</li>';}).join("")+'</ul>';
+  assessedCrit.map(function(c){return '<li><b>'+c[0]+' (~'+c[1]+'):</b> '+c[3]+'</li>';}).join("")+
+  (r.pronAssessed?"":'<li><b>Pronunciation (not assessed):</b> retake with the microphone in Chrome so recognition confidence can be measured; typed answers can never score pronunciation.</li>')+'</ul>';
  h+='<ul class="en" dir="ltr" style="text-align:left;line-height:1.9">'+
-  '<li><b>Daily (10 minutes):</b> 2 minutes warm-up Part 1, 4 minutes main task (rotate Parts 1–3), 2 minutes follow-up challenge, 2 minutes feedback and 3 new expressions.</li>'+
-  '<li><b>Weekly:</b> 5 daily sessions + 1 full mock here + 1 review of your saved difficult tongue twisters and words.</li>'+
-  '<li><b>Retest:</b> repeat this examiner mock every 7 days and compare the four criteria; after '+weeks+' week'+(weeks>1?"s":"")+' retest against your Band '+target+' target.</li>'+
-  '<li><b>Rule:</b> natural answers only — never memorised. Extend, justify, and give examples.</li></ul>';
+  '<li><b>Daily (10 minutes):</b> 2 minutes Part 1, 4 minutes main task (rotate Parts 1–3), 2 minutes follow-up, 2 minutes feedback and 3 new expressions.</li>'+
+  '<li><b>Weekly:</b> 5 daily sessions + 1 full mock here + 1 review of saved difficult items.</li>'+
+  '<li><b>Retest:</b> every 7 days by microphone; compare evidence per criterion, not just the overall number.</li>'+
+  '<li><b>Rule:</b> natural answers only — never memorised, never padded for length. Answer the question, justify, exemplify, stop.</li></ul>';
  el.innerHTML=h;
  S.examiner=S.examiner||[];
- S.examiner.push({date:todayStr(),overall:r.overall,target:target});
+ S.examiner.push({date:todayStr(),overall:r.overall,target:target,pronAssessed:r.pronAssessed,trainingEstimate:true});
  save();markDone("examiner-"+todayStr(),25);
 }
+
 var _origHomeTw=RENDER.home;
 RENDER.home=function(){
  _origHomeTw();
@@ -5787,11 +5955,30 @@ function tutorLines(){
   "Excellent work today. Say one sentence that summarises what you learned."
  ];
 }
+
+/* AI tutor server integration: endpoint empty = honest rule mode.
+   NO API key ever in browser; key lives only as Worker secret. */
+function peAiEndpoint(){try{return (localStorage.getItem("peAiEndpoint")||"").replace(/\/$/,"");}catch(e){return "";}}
+function peAiMemory(){var s=st();if(!s.aiMemory)s.aiMemory={};return Object.keys(s.aiMemory).sort(function(a,b){return s.aiMemory[b]-s.aiMemory[a];}).slice(0,8).map(function(k){return k+" x"+s.aiMemory[k];}).join(", ");}
+window.peAiSaveEndpoint=function(){var v=(val("aiEndpoint")||"").trim().replace(/\/$/,"");try{localStorage.setItem("peAiEndpoint",v);}catch(e){}
+ var stEl=document.getElementById("aiStatus");if(!v){if(stEl)stEl.textContent="وضع القواعد مفعّل (بدون خادم)";renderTutor(document.getElementById("stBody"));return;}
+ if(stEl)stEl.textContent="⏳ جارٍ اختبار الخادم…";
+ fetch(v+"/health").then(function(r){return r.json();}).then(function(d){
+   if(stEl)stEl.textContent=d&&d.ok?(d.aiConfigured?"✅ ذكاء سحابي متصل وجاهز":"⚠️ الخادم يعمل لكن مفتاح النموذج غير مضبوط بعد"):"⚠️ رد غير متوقع من الخادم";
+ }).catch(function(){if(stEl)stEl.textContent="❌ تعذر الوصول للخادم — تحقق من الرابط";});};
+function peAiChat(message){
+ var ep=peAiEndpoint();if(!ep)return Promise.reject(new Error("no_endpoint"));
+ var hist=tutorLog.slice(-12).map(function(m){return {role:m.who==="me"?"user":"assistant",content:m.text};});
+ return fetch(ep+"/chat",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({message:message,history:hist,level:S.level||"A2",character:st().tutorChar,topic:tutorTopic,memory:peAiMemory()})})
+  .then(function(r){if(!r.ok)throw new Error("http_"+r.status);return r.json();});
+}
+
 function renderTutor(el){
  var s=st();
  var h='<div class="card"><div class="stAvatar">'+(CHARS.filter(function(c){return c.name===s.tutorChar;})[0]||CHARS[0]).icon+'</div>'+
  '<h3 style="text-align:center">🤖 '+L("درس مع المعلم الذكي","AI Tutor Lesson")+'</h3>'+
- '<p class="sub" style="text-align:center">'+L("اختر الشخصية واللهجة والموضوع، واسمع ورد بالميكروفون أو الكتابة. ملاحظات فورية بقواعد مدمجة — ليست ذكاءً سحابيًا.","Choose a personality, accent and topic; listen and reply by mic or typing. Instant built-in rule feedback — not cloud AI.")+'</p>'+
+ '<p class="sub" style="text-align:center">'+(peAiEndpoint()?L("🟢 ذكاء سحابي متصل عبر خادم آمن — محادثة طبيعية مكيّفة مع مستواك وتصحيح مع شرح.","🟢 Cloud AI connected via secure server — natural CEFR conversation with explained corrections."):L("🟡 وضع القواعد: جمل معدة وملاحظات بقواعد مدمجة — ليس ذكاءً سحابيًا بعد. فعّل خادم الذكاء بالأسفل.","🟡 Rule mode: prepared lines and built-in feedback — not cloud AI yet. Enable the AI server below."))+'</p>'+
  '<div class="chips">'+CHARS.map(function(c){
    return '<button class="chip'+(c.name===s.tutorChar?" on":"")+'" onclick="peStudioChar(\''+c.name+'\')">'+c.icon+" "+c.name+" · "+L(c.ar,c.en)+'</button>';
  }).join("")+'</div>'+
@@ -5800,6 +5987,10 @@ function renderTutor(el){
  '<div class="stGrid">'+field("tuTopic",L("الموضوع","Topic"),
    sel("tuTopic",["Daily life","Family","Work and study","Travel","Technology","Health","Education","My dreams"],tutorTopic))+'</div>'+
  '<div class="btnrow"><button class="btn gold" onclick="peStudioTutorStart()">▶️ '+L("ابدأ الدرس","Start lesson")+'</button></div>'+
+ '<details class="card" style="margin-top:10px"><summary>⚙️ '+L("رابط خادم الذكاء (للمعلم)","AI server endpoint (teacher)")+'</summary>'+
+ '<input class="stField en" dir="ltr" id="aiEndpoint" placeholder="https://…workers.dev" value="'+esc(peAiEndpoint())+'">'+
+ '<div class="btnrow"><button class="btn navy" onclick="peAiSaveEndpoint()">💾 '+L("حفظ واختبار","Save & test")+'</button></div><div id="aiStatus" class="note"></div>'+
+ '<p class="sub">'+L("المفتاح لا يوضع هنا أبدًا — مكانه سرّ الخادم فقط. بدون رابط يعمل وضع القواعد.","Never put an API key here — it lives only as a server secret. Empty = rule mode.")+'</p></details>'+
  '<div id="tuBody"></div></div>';
  el.innerHTML=h;
  if(tutorLog.length)tutorDraw();
@@ -5834,6 +6025,21 @@ window.peStudioTutorMic=function(btn){
 window.peStudioTutorSend=function(){
  var t=val("tuReply");if(!t)return;
  tutorLog.push({who:"me",text:t});
+ if(peAiEndpoint()){
+  tutorDraw();var stEl=document.getElementById("tuStatus");if(stEl)stEl.textContent="⏳ المعلم الذكي يفكر…";
+  peAiChat(t).then(function(d){
+   if(d.correction)tutorLog.push({who:"them",text:"✏️ "+d.correction+(d.explanation?" — "+d.explanation:"")});
+   if(d.reply)tutorLog.push({who:"them",text:d.reply});
+   var s2=st();if(!s2.aiMemory)s2.aiMemory={};
+   (d.mistakeTags||[]).forEach(function(k){s2.aiMemory[k]=(s2.aiMemory[k]||0)+1;});
+   (d.newWords||[]).forEach(function(w){try{srsAdd(w,"tutor-ai","");}catch(e){}});
+   save();tutorStep++;tutorDraw();if(d.reply)speak(d.reply,0.92);
+  }).catch(function(){
+   tutorLog.push({who:"them",text:"⚠️ تعذر الاتصال بخادم الذكاء — أكمل بوضع القواعد: "+(basicChecks(t).join(" ")||"Good try! Tell me more.")});
+   tutorStep++;tutorDraw();
+  });
+  return;
+ }
  var tips=basicChecks(t);
  var words=wordsOf(t).length;
  var fb=tips.length?("💡 "+tips.join(" ")):
