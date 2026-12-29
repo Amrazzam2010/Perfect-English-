@@ -9432,6 +9432,21 @@ RENDER.globalreq=function(){var el=document.getElementById("page-globalreq");if(
  [L("عربي/إنجليزي","Arabic / English"),"🟢 "+L("قائم — واجهة ثنائية ومحتوى إنجليزي","Live — bilingual UI, English content")],
  [L("متجاوب: iPhone وAndroid وكمبيوتر","Responsive: iPhone, Android, computer"),"🔄 "+L("فحص 360/390px بلا فيض — تأكيد أجهزة حقيقية ما زال مطلوبًا","360/390px no-overflow checked — real-device confirmation still required")]]
  .map(function(r){return '<div class="kv"><span>'+r[0]+'</span><span><b>'+r[1]+'</b></span></div>';}).join("")
++'<h3>📌 '+L("قرارات التنفيذ الملزمة","Binding execution decisions")+'</h3>'
+ +[[L("المنتج","Product"),"Perfect English Global"],
+ [L("الجمهور","Audiences"),L("المتعلمون والمعلمون والمؤسسات","Learners, Teachers, Institutions")],
+ [L("فريق التطوير","Development team"),L("مطور واحد بمساعدة الذكاء الاصطناعي","One developer, AI-assisted")],
+ [L("الاستضافة","Hosting"),L("GitHub Pages في البداية","GitHub Pages initially")],
+ [L("الميزانية","Budget"),L("Lean — تقليل الخدمات المدفوعة","Lean — minimize paid services")],
+ [L("واجهة الاستخدام","UX"),"Mobile-first"],
+ [L("جهاز التطوير الأساسي","Primary dev device"),"iPhone 15 Pro Max"],
+ [L("المحتوى الحالي","Existing content"),L("الاحتفاظ به بالكامل","Keep it fully")],
+ [L("التقييم","Assessment"),L("محركات تقييم قابلة للتحقق","Verifiable assessment engines")],
+ [L("الذكاء الاصطناعي","AI"),L("بوابة خادم Server-side Gateway عند تفعيله — لا مفاتيح في المتصفح","Server-side AI Gateway when activated — no keys in the browser")],
+ [L("البيانات","Data"),L("Local-first ثم Cloud Sync اختياري","Local-first, then optional Cloud Sync")],
+ [L("الإصدار الأول","First release"),L("Web/PWA مع الحفاظ على قابلية التوسع","Web/PWA, keeping scalability")],
+ [L("المعمارية","Architecture"),L("Modular Monolith — لا Microservices ولا بنية سحابية مكلفة من اليوم الأول","Modular Monolith — no microservices or expensive cloud from day one")]]
+ .map(function(r){return '<div class="kv"><span>'+r[0]+'</span><span><b>'+r[1]+'</b></span></div>';}).join("")
  +'<div class="btnrow"><button class="btn" onclick="go(\'kpi\')">'+L("لوحة مؤشرات النجاح KPI","Success KPI dashboard")+'</button>'
  +'<button class="btn navy" onclick="go(\'aipolicy\')">'+L("سياسة التقييم والاختبارات","AI Policy & Testing")+'</button></div></div>';};
 /* ---- MVP Dashboard: lesson overview, skill scores, progress ring ---- */
