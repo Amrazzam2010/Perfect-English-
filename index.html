@@ -2606,11 +2606,16 @@ function ttsPreferOnline(){
 }
 function ttsEndpoints(tl,chunk){
  var q=encodeURIComponent(chunk);
- return [
+ var urls=[
   "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl="+tl+"&q="+q,
   "https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl="+tl+"&q="+q,
   "https://translate.google.com/translate_tts?ie=UTF-8&client=gtx&tl="+tl+"&q="+q
  ];
+ /* Youdao verified 2026-12-29: single/short words return audio/mpeg,
+    full sentences return HTTP 500 — only add it for short chunks. */
+ if(tl!=="ar"&&chunk.trim().split(/\s+/).length<=3)
+   urls.push("https://dict.youdao.com/dictvoice?audio="+q+"&type="+(tl==="en-GB"?"1":"2"));
+ return urls;
 }
 function peOnlineSpeak(token){
  PE_TTS.mode="online";PE_TTS.idx=0;PE_TTS.playing=true;
@@ -2663,7 +2668,7 @@ function peSpeakChunk(token){
  var text=PE_TTS.chunks[PE_TTS.idx];
  peBarPlaying(text,PE_TTS.idx+1,PE_TTS.chunks.length);
  var u=new SpeechSynthesisUtterance(text);
- u.lang=S.accent||"en-US";u.rate=PE_TTS.lastRate||0.95;u.pitch=1;u.volume=1;
+ u.lang=/[\u0600-\u06FF]/.test(text)?"ar-SA":(S.accent||"en-US");u.rate=PE_TTS.lastRate||0.95;u.pitch=1;u.volume=1;
  var v=pePickVoice();if(v)u.voice=v;
  u.onstart=function(){if(token===PE_TTS.token)PE_TTS.started=true;};
  u.onend=function(){
@@ -2686,9 +2691,11 @@ speak=function(text,rate,onDone){
  PE_TTS.chunks=peChunks(text);PE_TTS.idx=0;PE_TTS.playing=true;PE_TTS.started=false;
  if(PE_TTS.audio){try{PE_TTS.audio.pause();}catch(e){}}
  if(PE_TTS.btn)PE_TTS.btn.classList.add("playing");
- /* iPhone / WhatsApp in-app browser: start online audio NOW, inside the tap
-    gesture — no voices wait, no 1.5s timeout, or iOS blocks play(). */
- if(ttsPreferOnline()){peOnlineSpeak(token);return;}
+ /* iPhone / WhatsApp WKWebView: Google online TTS was rejected there
+    (NotSupportedError, Mr Amr screenshot 2026-12-29) while device
+    speechSynthesis had never actually been tried — the earlier silence
+    was the onclick-quote bug. So device voice FIRST, synchronously
+    inside the tap; online only if it never starts / errors. */
  peBarPlaying(PE_TTS.chunks[0],1,PE_TTS.chunks.length);
  /* Chrome long-text cutoff workaround: nudge resume while speaking */
  if(PE_TTS.keep)clearInterval(PE_TTS.keep);
@@ -2706,6 +2713,11 @@ speak=function(text,rate,onDone){
    if(!PE_TTS.started)peFallback(token);
  },1500);
  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){peFallback(token);return;}
+ if(!pePickVoice()&&ttsPreferOnline()){
+   /* iOS: getVoices() is often empty at first tap but speak() with lang
+      still uses the system voice — do NOT wait, gesture must stay live. */
+   peSpeakChunk(token);return;
+ }
  if(!pePickVoice()){
    /* Voices may still be loading; give them ~400ms, then go online. */
    var tries=0;
@@ -2723,7 +2735,9 @@ speak=function(text,rate,onDone){
    return;
  }
  var wasBusy=speechSynthesis.speaking||speechSynthesis.pending;
- if(wasBusy){
+ if(wasBusy&&ttsPreferOnline()){
+   speechSynthesis.cancel();peSpeakChunk(token);
+ }else if(wasBusy){
    /* speak() right after cancel() is dropped by some Android/Chrome builds */
    speechSynthesis.cancel();
    setTimeout(function(){peSpeakChunk(token);},80);
