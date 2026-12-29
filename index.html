@@ -6354,41 +6354,112 @@ window.peStudioCourseDone=function(){
  markDone("course-"+courseIdx,15);save();renderCourse(document.getElementById("stBody"));
 };
 
-/* ---------- 9) Writing correction coach ---------- */
+/* ---------- 9) Writing correction coach (real engine via secure server) ---------- */
+var WR_TASKS=[
+ {id:"ielts2",ar:"IELTS Task 2 — مقال رأي",en:"IELTS Task 2 — opinion essay",prompt:"Some people believe university education should be free for all students. To what extent do you agree or disagree? Write at least 250 words."},
+ {id:"ielts1",ar:"IELTS Task 1 — وصف بيانات/رسم",en:"IELTS Task 1 — data description",prompt:"The chart shows the percentage of households with internet access in three countries between 2000 and 2020. Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words."},
+ {id:"academic",ar:"كتابة أكاديمية عامة",en:"General academic writing",prompt:"Discuss the advantages and disadvantages of online learning for university students."},
+ {id:"email",ar:"إيميل رسمي",en:"Formal email",prompt:"Write a formal email to your teacher explaining why you missed last week's class and asking how you can catch up."},
+ {id:"paragraph",ar:"فقرة عامة",en:"General paragraph",prompt:"Write 80-120 words: Should students learn English online or in class? Give reasons and examples."},
+ {id:"custom",ar:"مهمة من عندي",en:"My own task",prompt:""}
+];
+var wrLast=null;
 function renderWriting(el){
- el.innerHTML='<div class="card"><h3>✍️ '+L("مدرب تصحيح الكتابة","Writing correction coach")+'</h3>'+
- '<p class="sub">'+L("اكتب فقرة إنجليزية وستحصل على تصحيحات وروابط مقترحة ودرجة تنوع جمل — بقواعد مدمجة.","Write an English paragraph for corrections, connector suggestions and sentence-variety feedback — built-in rules.")+'</p>'+
- '<textarea class="stField en" dir="ltr" id="wrText" rows="6" placeholder="Write at least 40 words about your day, your city, or your goals…"></textarea>'+
- '<div class="btnrow"><button class="btn gold" onclick="peStudioWritingRun()">🧩 '+L("صحّح كتابتي","Correct my writing")+'</button>'+
+ var ai=!!peAiEndpoint();
+ el.innerHTML='<div class="card"><h3>✍️ '+L("مدرب الكتابة — محرك تقييم لغوي","Writing coach — language assessment engine")+'</h3>'+
+ '<p class="sub">'+(ai?L("🟢 محرك ذكاء عبر خادم آمن: تقدير تدريبي منفصل بدليل لكل معيار + تصحيح جمل بسبب الخطأ + إعادة كتابة تحافظ على فكرتك + مقارنة النسختين. ليس Band رسميًا موثوقًا قبل التحقق مقابل ممتحنين مؤهلين.","🟢 AI engine via secure server: separate evidence-based training estimate per criterion + sentence corrections with reasons + rewrite preserving your ideas + version comparison. Not a reliable official band until validated against qualified examiners.")
+ :L("🟡 وضع القواعد المدمجة: فحص أساسي فقط — لا يكفي لتقييم أكاديمي أو IELTS وليس Band موثوقًا. فعّل خادم الذكاء في تبويب المعلم الذكي لمحرك التقييم الكامل.","🟡 Built-in rule mode: basic check only — not enough for academic/IELTS assessment and not a reliable band. Enable the AI server in the AI Tutor tab for the full engine."))+'</p>'+
+ '<label class="sub">'+L("نوع المهمة","Task type")+'</label><select class="stField" id="wrType" onchange="peWrType()">'+
+ WR_TASKS.map(function(t){return '<option value="'+t.id+'">'+L(t.ar,t.en)+'</option>';}).join("")+'</select>'+
+ '<label class="sub">'+L("نص المهمة (السؤال)","Task prompt")+'</label>'+
+ '<textarea class="stField en" dir="ltr" id="wrPrompt" rows="3">'+esc(WR_TASKS[0].prompt)+'</textarea>'+
+ '<label class="sub">'+L("كتابتك","Your writing")+' · <span id="wrCount">0</span> '+L("كلمة","words")+'</label>'+
+ '<textarea class="stField en" dir="ltr" id="wrText" rows="8" oninput="peWrCount()" placeholder="Write your answer here…"></textarea>'+
+ '<div class="btnrow"><button class="btn gold" onclick="peStudioWritingRun()">🧩 '+L("قيّم كتابتي","Assess my writing")+'</button>'+
  '<button class="btn navy" onclick="peStudioWritingWA()">💬 '+L("أرسلها لمستر عمرو","Send to Mr. Amr")+'</button></div>'+
  '<div id="wrOut"></div></div>';
+}
+window.peWrType=function(){var t=WR_TASKS.filter(function(x){return x.id===val("wrType");})[0];
+ var p=document.getElementById("wrPrompt");if(p&&t)p.value=t.prompt;};
+window.peWrCount=function(){var c=document.getElementById("wrCount");if(c)c.textContent=wordsOf(val("wrText")).length;};
+function wrDiff(a,b){
+ var A=a.split(/\s+/),B=b.split(/\s+/),n=A.length,m=B.length;
+ if(n*m>400000)return esc(b);
+ var dp=[];for(var i=0;i<=n;i++){dp.push(new Array(m+1).fill(0));}
+ for(i=n-1;i>=0;i--)for(var j=m-1;j>=0;j--)dp[i][j]=A[i]===B[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+ var out=[],x=0,y=0;
+ while(x<n&&y<m){if(A[x]===B[y]){out.push(esc(B[y]));x++;y++;}
+  else if(dp[x+1][y]>=dp[x][y+1]){out.push('<s style="color:#c0392b">'+esc(A[x])+'</s>');x++;}
+  else{out.push('<mark style="background:#c8f2d8">'+esc(B[y])+'</mark>');y++;}}
+ while(x<n){out.push('<s style="color:#c0392b">'+esc(A[x++])+'</s>');}
+ while(y<m){out.push('<mark style="background:#c8f2d8">'+esc(B[y++])+'</mark>');}
+ return out.join(" ");
+}
+window.peWrCompare=function(mode){
+ var c=document.getElementById("wrCompare");if(!c||!wrLast)return;
+ var orig='<div class="card"><h4>📝 '+L("نسختك الأولى","Your original")+'</h4><p class="en" dir="ltr">'+esc(wrLast.original)+'</p></div>';
+ var imp='<div class="card"><h4>✨ '+L("النسخة المحسّنة (نفس فكرتك)","Improved version (your ideas kept)")+'</h4><p class="en" dir="ltr">'+esc(wrLast.rewrite)+'</p></div>';
+ var diff='<div class="card"><h4>🔍 '+L("التغييرات مظللة","Changes highlighted")+'</h4><p class="en" dir="ltr">'+wrDiff(wrLast.original,wrLast.rewrite)+'</p></div>';
+ c.innerHTML=mode==="orig"?orig:mode==="imp"?imp:mode==="diff"?diff:orig+imp;
+};
+function wrRenderAI(d,original){
+ wrLast={original:original,rewrite:d.rewrite||""};
+ var names={taskResponse:["إنجاز المهمة","Task Achievement / Response"],coherence:["الترابط والتماسك","Coherence & Cohesion"],lexical:["المفردات","Lexical Resource"],grammar:["القواعد: التنوع والدقة","Grammatical Range & Accuracy"]};
+ var h='<p class="note">🎓 '+L("تقدير تدريبي عام","Overall training estimate")+': <b>'+d.overallTrainingEstimate+'</b> — '+esc(d.disclaimer||"")+'</p>';
+ Object.keys(names).forEach(function(k){var c=d.criteria[k]||{};
+  h+='<div class="card"><h4>'+L(names[k][0],names[k][1])+' — <b>'+c.score+'</b></h4>'+
+  '<p><b>'+L("الدليل من كتابتك:","Evidence:")+'</b> <span class="en" dir="ltr">'+esc(c.evidence)+'</span></p>'+
+  '<p><b>'+L("للتطوير:","To improve:")+'</b> '+esc(c.improve)+'</p></div>';});
+ if((d.corrections||[]).length){
+  h+='<div class="card"><h4>✏️ '+L("تصحيح الجمل وسبب الخطأ","Sentence corrections & why")+'</h4>'+
+  d.corrections.map(function(c){return '<p class="en" dir="ltr"><s style="color:#c0392b">'+esc(c.original)+'</s><br>✅ '+esc(c.corrected)+'</p><p class="sub">'+esc(c.why)+'</p>';}).join("")+'</div>';}
+ h+='<div class="btnrow">'+
+  '<button class="btn navy" onclick="peWrCompare(\'both\')">↔️ '+L("قارن النسختين","Compare versions")+'</button>'+
+  '<button class="btn navy" onclick="peWrCompare(\'diff\')">🔍 '+L("التغييرات مظللة","Highlighted changes")+'</button>'+
+  '<button class="btn navy" onclick="peWrCompare(\'imp\')">✨ '+L("المحسّنة فقط","Improved only")+'</button></div><div id="wrCompare"></div>';
+ if((d.changes||[]).length)h+='<div class="card"><h4>🔄 '+L("أهم التغييرات ولماذا","Main changes & why")+'</h4><ul>'+
+  d.changes.map(function(c){return '<li><span class="en" dir="ltr">'+esc(c.change)+'</span> — '+esc(c.why)+'</li>';}).join("")+'</ul></div>';
+ if((d.nextSteps||[]).length)h+='<div class="card"><h4>🎯 '+L("خطواتك التالية","Next steps")+'</h4><ul>'+
+  d.nextSteps.map(function(x){return '<li>'+esc(x)+'</li>';}).join("")+'</ul></div>';
+ return h;
 }
 window.peStudioWritingRun=function(){
  var t=val("wrText"),out=document.getElementById("wrOut");if(!out)return;
  var words=wordsOf(t);
- if(words.length<10){out.innerHTML='<p class="note">'+L("اكتب ١٠ كلمات على الأقل أولًا.","Write at least 10 words first.")+'</p>';return;}
- var tips=basicChecks(t);
+ if(words.length<20){out.innerHTML='<p class="note">'+L("اكتب ٢٠ كلمة على الأقل أولًا.","Write at least 20 words first.")+'</p>';return;}
+ markDone("writing-"+todayStr()+"-"+words.length,10);
+ var ep=peAiEndpoint();
+ if(ep){
+  out.innerHTML='<p class="note">⏳ '+L("محرك التقييم يحلّل كتابتك…","Assessment engine is analysing your writing…")+'</p>';
+  fetch(ep+"/writing",{method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({prompt:val("wrPrompt"),taskType:val("wrType"),text:t,level:S.level||"A2"})})
+  .then(function(r){if(!r.ok)throw new Error("http_"+r.status);return r.json();})
+  .then(function(d){
+   var s=st();if(!s.aiMemory)s.aiMemory={};
+   (d.mistakeTags||[]).forEach(function(k){s.aiMemory[k]=(s.aiMemory[k]||0)+1;});save();
+   out.innerHTML=wrRenderAI(d,t);peWrCompare("both");
+  }).catch(function(){out.innerHTML='<p class="note">⚠️ '+L("تعذر الاتصال بخادم الذكاء — فحص قواعد أساسي فقط، ليس تقييمًا أكاديميًا:","Could not reach AI server — basic rule check only, not academic assessment:")+'</p>'+wrRuleHTML(t);});
+  return;
+ }
+ out.innerHTML=wrRuleHTML(t);
+};
+function wrRuleHTML(t){
+ var words=wordsOf(t),tips=basicChecks(t);
  var connectors=["because","however","therefore","for example","although","finally","first","then","but","so"]
    .filter(function(c){return t.toLowerCase().indexOf(c)>=0;});
  var sentences=t.split(/[.!?]+/).filter(function(x){return x.trim();});
- var lens=sentences.map(function(x){return wordsOf(x).length;});
- var variety=lens.length>1?(Math.max.apply(null,lens)-Math.min.apply(null,lens)):0;
- var score=Math.max(20,Math.min(100,45+Math.min(20,words.length/3)+connectors.length*5+Math.min(10,variety)-tips.length*6));
- score=Math.round(score);
- markDone("writing-"+todayStr()+"-"+words.length,10);
- out.innerHTML='<div class="stScore">'+
-  '<div class="stat"><div class="n">'+score+'</div><div class="l">'+L("درجة الكتابة","Writing score")+'</div></div>'+
-  '<div class="stat"><div class="n">'+words.length+'</div><div class="l">'+L("كلمة","words")+'</div></div>'+
+ return '<p class="note">🟡 '+L("فحص قواعد مدمج — مؤشرات تدريبية فقط، لا يكفي لتقييم أكاديمي/IELTS وليس Band موثوقًا. فعّل خادم الذكاء للمعايير الأربعة والتصحيح وإعادة الكتابة.","Built-in rule check — training indicators only, not enough for academic/IELTS assessment and not a reliable band. Enable the AI server for the four criteria, corrections and rewrite.")+'</p>'+
+  '<div class="stScore"><div class="stat"><div class="n">'+words.length+'</div><div class="l">'+L("كلمة","words")+'</div></div>'+
   '<div class="stat"><div class="n">'+sentences.length+'</div><div class="l">'+L("جملة","sentences")+'</div></div>'+
-  '<div class="stat"><div class="n">'+connectors.length+'</div><div class="l">'+L("روابط مستخدمة","connectors")+'</div></div></div>'+
+  '<div class="stat"><div class="n">'+connectors.length+'</div><div class="l">'+L("روابط","connectors")+'</div></div>'+
+  '<div class="stat"><div class="n">'+tips.length+'</div><div class="l">'+L("ملاحظات أساسية","basic notes")+'</div></div></div>'+
   (tips.length?'<p class="note">🧩 <span class="en" dir="ltr">'+esc(tips.join(" "))+'</span></p>'
-              :'<p class="note teal">✅ '+L("لا أخطاء أساسية مكتشفة. أحسنت!","No basic errors detected. Well done!")+'</p>')+
-  '<p class="note">🔗 '+(connectors.length>=3?L("استخدام روابط ممتاز: ","Great connector use: ")+"<span class='en'>"+esc(connectors.join(", "))+"</span>"
-    :L("أضف روابط مثل because / however / for example / finally لربط أفكارك.","Add connectors like because / however / for example / finally to link your ideas."))+
-  (variety<4?" "+L("نوّع طول الجمل: جملة قصيرة ثم أطول.","Vary sentence length: short, then longer."):"")+'</p>';
-};
+              :'<p class="note teal">✅ '+L("لا أخطاء أساسية مكتشفة بهذا الفحص المحدود.","No basic errors found by this limited check.")+'</p>')+
+  '<p class="note">🔗 '+(connectors.length>=3?L("روابط مستخدمة: ","Connectors used: ")+esc(connectors.join(", "))
+    :L("أضف روابط مثل because / however / for example / finally.","Add connectors like because / however / for example / finally."))+'</p>';
+}
 window.peStudioWritingWA=function(){
- window.open(waLink("السلام عليكم مستر عمرو، أرجو تصحيح كتابتي:\n"+val("wrText")),"_blank");
+ window.open(waLink("السلام عليكم مستر عمرو، أرجو تصحيح كتابتي:\n"+val("wrPrompt")+"\n\n"+val("wrText")),"_blank");
 };
 
 /* ---------- 10) Daily speaking challenge ---------- */
