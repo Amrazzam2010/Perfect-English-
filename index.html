@@ -10469,5 +10469,489 @@ RENDER.home=function(){
 ensureSettings();
 })();
 </script>
+<script>
+/* ===== Translation Dictionary + Paraphrasing + Dictation (2026-12-31) =====
+   Mr Amr's request: (1) type a word, get its meaning with a picture/example
+   (offline dictionary from the app's own vocabulary bank + optional external
+   links), (2) paraphrase a sentence (rule-based synonyms + structure changes,
+   labelled honestly — not cloud AI), (3) dictation / word-memorisation
+   practice: listen, write, check. All learning content in English; Arabic is
+   interface help + the dictionary meaning the student asked for. */
+(function(){"use strict";window.RENDER=window.RENDER||{};
+function norm(s){return String(s||"").toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9' ]/g," ").replace(/\s+/g," ").trim();}
+function isAr(s){return /[\u0600-\u06FF]/.test(s||"");}
+function capLike(orig,rep){return /^[A-Z]/.test(orig)?rep.charAt(0).toUpperCase()+rep.slice(1):rep;}
+
+/* ---------- picture (emoji) for a word ---------- */
+var PIC={cat:"🐱",dog:"🐶",apple:"🍎",banana:"🍌",orange:"🍊",lemon:"🍋",grapes:"🍇",strawberry:"🍓",watermelon:"🍉",mango:"🥭",dates:"🌴",bread:"🍞",rice:"🍚",cheese:"🧀",egg:"🥚",milk:"🥛",tea:"🍵",coffee:"☕",cake:"🍰",pizza:"🍕",chocolate:"🍫",honey:"🍯",fish:"🐟",chicken:"🐔",cow:"🐄",horse:"🐴",sheep:"🐑",goat:"🐐",lion:"🦁",tiger:"🐯",elephant:"🐘",monkey:"🐵",rabbit:"🐰",bear:"🐻",wolf:"🐺",fox:"🦊",deer:"🦌",mouse:"🐭",snake:"🐍",frog:"🐸",butterfly:"🦋",bee:"🐝",ant:"🐜",spider:"🕷️",whale:"🐳",shark:"🦈",dolphin:"🐬",turtle:"🐢",eagle:"🦅",owl:"🦉",penguin:"🐧",bird:"🐦",duck:"🦆",camel:"🐪",zebra:"🦓",house:"🏠",home:"🏠",school:"🏫",hospital:"🏥",hotel:"🏨",bank:"🏦",office:"🏢",city:"🏙️",village:"🏡",garden:"🌷",tree:"🌳",flower:"🌸",leaf:"🍃",sun:"☀️",moon:"🌙",star:"⭐",cloud:"☁️",rain:"🌧️",snow:"❄️",sea:"🌊",beach:"🏖️",mountain:"⛰️",river:"🏞️",desert:"🏜️",island:"🏝️",car:"🚗",bus:"🚌",train:"🚆",plane:"✈️",ship:"🚢",boat:"⛵",bicycle:"🚲",airport:"🛫",ticket:"🎫",passport:"🛂",bag:"🎒",camera:"📷",photo:"🖼️",phone:"📱",computer:"💻",book:"📖",pen:"🖊️",pencil:"✏️",key:"🔑",door:"🚪",window:"🪟",table:"🍽️",chair:"🪑",bed:"🛏️",clock:"🕐",watch:"⌚",money:"💰",gift:"🎁",ball:"⚽",music:"🎵",song:"🎶",heart:"❤️",eye:"👁️",hand:"✋",head:"🗣️",doctor:"👨‍⚕️",teacher:"👨‍🏫",student:"🧑‍🎓",baby:"👶",family:"👨‍👩‍👧",friend:"🤝",king:"👑",queen:"👸",fire:"🔥",water:"💧",ice:"🧊",light:"💡",umbrella:"☂️",hat:"🎩",shoes:"👟",dress:"👗",shirt:"👕",glasses:"👓",ring:"💍",box:"📦",map:"🗺️",earth:"🌍",rainbow:"🌈",happy:"😊",sad:"😢",angry:"😠",tired:"😴",hungry:"🍽️",love:"❤️",time:"⏰",day:"🌞",night:"🌙",morning:"🌅",evening:"🌆",winter:"⛄",summer:"🏖️",spring:"🌸",autumn:"🍂",football:"⚽",swim:"🏊",run:"🏃",read:"📖",write:"✍️",speak:"🗣️",listen:"👂",travel:"🧳",work:"💼",study:"📚",play:"🎮",sleep:"😴",eat:"🍽️",drink:"🥤",robot:"🤖",idea:"💡",question:"❓",answer:"✅",success:"🏆",goal:"🎯",future:"🔮",language:"🌐",word:"🔤",sentence:"📝",exam:"📋",lesson:"🎓",dictionary:"📕",library:"📚",market:"🛒",shop:"🏪",restaurant:"🍴",kitchen:"🍳",bathroom:"🛁",bedroom:"🛏️",park:"🌳",street:"🛣️",bridge:"🌉",road:"🛣️",weather:"🌤️",wind:"💨",storm:"⛈️",energy:"⚡",electric:"⚡",internet:"🌐",video:"🎬",message:"✉️",email:"📧",letter:"✉️",news:"📰",health:"🏥",medicine:"💊",exercise:"🏋️",vitamin:"🍊",fruit:"🍎",vegetables:"🥦",salad:"🥗",soup:"🍲",sugar:"🍬",salt:"🧂",oil:"🫒",olive:"🫒",fig:"🌿",peach:"🍑",candy:"🍬",jam:"🍓",biscuit:"🍪",butter:"🧈",cream:"🍦",yoghurt:"🥣",shrimp:"🍤",meat:"🥩",beef:"🥩",lamb:"🍖",potato:"🥔",tomato:"🍅",onion:"🧅",garlic:"🧄",carrot:"🥕",cucumber:"🥒",pepper:"🫑",flour:"🌾",pasta:"🍝",sandwich:"🥪"};
+var THEME_PIC={"Daily Life":"🌞","Family & Home":"🏠","Food & Health":"🥗","Travel":"✈️","Work & Study":"💼","Technology":"💻","Environment":"🌿","Business":"📈","Society & Media":"📰","Academic English":"🎓","Nature & Animals":"🦁","City & Transport":"🏙️","School & Learning":"🏫","Body & Health":"🩺","Feelings & Character":"💭","Home & Furniture":"🛋️","Clothes & Shopping":"👕","Food & Cooking":"🍳","Weather & Seasons":"🌤️"};
+function picFor(w){if(PIC[w.word.toLowerCase()])return PIC[w.word.toLowerCase()];
+ try{if(window.BEG_DATA){var pools=[BEG_DATA.w3,BEG_DATA.w4,BEG_DATA.w5];for(var i=0;i<pools.length;i++)for(var j=0;j<pools[i].length;j++)if(pools[i][j][0]===w.word.toLowerCase())return pools[i][j][1];}}catch(e){}
+ return THEME_PIC[w.theme]||"🔤";}
+
+/* ================= 1) TRANSLATION DICTIONARY ================= */
+var TR={q:"",res:null,sug:[],hist:[],gloss:null,msg:""};
+try{TR.hist=JSON.parse(localStorage.getItem("pe_dict_hist")||"[]");}catch(e){TR.hist=[];}
+function dictIndex(){if(window.__peDict)return window.__peDict;var m={};
+ (window.ALL_WORDS||[]).forEach(function(w){var k=w.word.toLowerCase();if(!m[k])m[k]=w;});
+ window.__peDict=m;return m;}
+function stemForms(q){var out=[q];
+ if(/ies$/.test(q)&&q.length>4)out.push(q.slice(0,-3)+"y");
+ if(/es$/.test(q)&&q.length>3)out.push(q.slice(0,-2));
+ if(/s$/.test(q)&&q.length>3)out.push(q.slice(0,-1));
+ if(/ing$/.test(q)&&q.length>5){out.push(q.slice(0,-3));out.push(q.slice(0,-3)+"e");
+   var b=q.slice(0,-3);if(b.length>2&&b[b.length-1]===b[b.length-2])out.push(b.slice(0,-1));}
+ if(/ed$/.test(q)&&q.length>4){out.push(q.slice(0,-2));out.push(q.slice(0,-1));
+   var c=q.slice(0,-2);if(c.length>2&&c[c.length-1]===c[c.length-2])out.push(c.slice(0,-1));}
+ if(/er$/.test(q)&&q.length>4)out.push(q.slice(0,-2));
+ if(/est$/.test(q)&&q.length>5)out.push(q.slice(0,-3));
+ if(/ly$/.test(q)&&q.length>4)out.push(q.slice(0,-2));
+ return out;}
+function editDist(a,b){var m=a.length,n=b.length,d=[],i,j;
+ for(i=0;i<=m;i++){d[i]=[i];}for(j=0;j<=n;j++)d[0][j]=j;
+ for(i=1;i<=m;i++)for(j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+ return d[m][n];}
+window.peTranslate=function(q){
+ q=(q!==undefined?q:(document.getElementById("tr-input")||{}).value||"").trim();
+ TR.q=q;TR.res=null;TR.sug=[];TR.gloss=null;TR.msg="";
+ if(!q){RENDER.translate();return;}
+ var idx=dictIndex(),words=window.ALL_WORDS||[];
+ if(isAr(q)){ /* Arabic -> English */
+   var hits=words.filter(function(w){return w.ar&&w.ar.indexOf(q)>-1;}).slice(0,12);
+   if(hits.length){TR.res=hits[0];TR.sug=hits.slice(1);}
+   else TR.msg=L("لم أجد هذه الكلمة في قاموس التطبيق. جرّب كلمة أخرى أو افتح الترجمة الخارجية أسفل.","Not found in the app dictionary. Try another word or open the external translation below.");
+ }else{
+   var toks=norm(q).split(" ").filter(Boolean);
+   if(toks.length>1){ /* sentence: word-by-word gloss */
+     TR.gloss=toks.map(function(t){var f=stemForms(t),hit=null;
+       for(var i=0;i<f.length;i++)if(idx[f[i]]){hit=idx[f[i]];break;}
+       return {t:t,w:hit};});
+   }else{
+     var forms=stemForms(toks[0]||q.toLowerCase()),found=null;
+     for(var i=0;i<forms.length;i++)if(idx[forms[i]]){found=idx[forms[i]];break;}
+     if(found)TR.res=found;
+     else{
+       var ql=(toks[0]||"").toLowerCase();
+       TR.sug=words.filter(function(w){return w.word.toLowerCase().indexOf(ql)===0;}).slice(0,8);
+       if(TR.sug.length<3){var near=words.map(function(w){return{w:w,d:editDist(ql,w.word.toLowerCase())};})
+         .filter(function(x){return x.d<=2;}).sort(function(a,b){return a.d-b.d;}).slice(0,8).map(function(x){return x.w;});
+         near.forEach(function(w){if(TR.sug.indexOf(w)<0)TR.sug.push(w);});}
+       TR.msg=L("هذه الكلمة ليست في قاموس التطبيق بعد. هذه أقرب كلمات، أو افتح الترجمة الخارجية أسفل.","This word is not in the app dictionary yet. Here are the closest words, or open the external translation below.");
+     }
+   }
+ }
+ if(TR.res){TR.hist=[TR.res.word].concat(TR.hist.filter(function(x){return x!==TR.res.word;})).slice(0,10);
+   try{localStorage.setItem("pe_dict_hist",JSON.stringify(TR.hist));}catch(e){}}
+ RENDER.translate();
+};
+window.peTrRandom=function(){var words=window.ALL_WORDS||[];if(!words.length)return;
+ peTranslate(words[Math.floor(Math.random()*words.length)].word);};
+function trCard(w){
+ var known=(window.S&&S.known&&S.known.indexOf(w.word)>-1);
+ return '<div class="card" style="border-color:var(--teal);border-width:3px;text-align:center">'
+  +'<div style="font-size:4.2rem;line-height:1.15" aria-hidden="true">'+picFor(w)+'</div>'
+  +'<div class="en" dir="ltr" style="font-size:2.1rem;font-weight:900;color:#0B2455">'+esc(w.word)+'</div>'
+  +'<div style="margin:4px 0"><span class="tag gold">'+esc(w.lv||"")+'</span> <span class="tag">'+esc(w.theme||"")+'</span>'
+  +(w.pos?' <span class="tag">'+esc(w.pos)+'</span>':"")+'</div>'
+  +'<div style="font-size:1.7rem;font-weight:800;color:#0E8895">'+esc(w.ar||"")+'</div>'
+  +(w.ex?'<p class="en" dir="ltr" style="font-size:1.12rem;font-weight:700;margin:10px 0 2px">'+esc(w.ex)+'</p>':"")
+  +'<div class="btnrow" style="justify-content:center">'
+  +'<button class="speakbtn" '+sayAttr(w.word)+'>🔊 '+L("اسمع الكلمة","Hear the word")+'</button>'
+  +(w.ex?'<button class="speakbtn" '+sayAttr(w.ex)+'>🔊 '+L("اسمع المثال","Hear the example")+'</button>':"")
+  +'<button class="btn gold" onclick="peTrSave(\''+esc(w.word).replace(/'/g,"\\'")+'\')">🔁 '+L("احفظها للمراجعة","Save for review")+'</button>'
+  +(known?'<span class="tag">✅ '+L("أتقنتها","Mastered")+'</span>':"")
+  +'</div></div>';
+}
+window.peTrSave=function(word){var w=dictIndex()[String(word).toLowerCase()];if(!w)return;
+ try{srsAdd(w.word,"dictionary",w.ar+" — "+(w.ex||""));}catch(e){}
+ try{if(S.known.indexOf(w.word)<0){}}catch(e){}
+ alertBox(L("أُضيفت «"+w.word+"» إلى المراجعة المتباعدة 🔁","“"+w.word+"” added to spaced review 🔁"));};
+RENDER.translate=function(){
+ var n=(window.ALL_WORDS||[]).length;
+ var h=secHead("🌐 الترجمة والقاموس — "+n+" كلمة","🌐 Translation & Dictionary — "+n+" words",
+  "اكتب كلمة إنجليزية أو عربية واعرف معناها بالصورة والمثال والصوت، من قاموس التطبيق بدون إنترنت. ولو كتبت جملة كاملة، أفككها لك كلمة كلمة.",
+  "Type an English or Arabic word and get its meaning with a picture, example and audio — from the app dictionary, offline. Type a full sentence and I will break it down word by word.");
+ h+='<div class="card"><label class="lab">'+L("اكتب الكلمة أو الجملة","Type the word or sentence")+'</label>'
+  +'<input id="tr-input" type="text" dir="auto" placeholder="e.g. cat / قطة / The cat is small" value="'+esc(TR.q)+'" '
+  +'onkeydown="if(event.key===\'Enter\')peTranslate()" style="font-size:1.15rem">'
+  +'<div class="btnrow"><button class="btn gold" onclick="peTranslate()">🌐 '+L("ترجم","Translate")+'</button>'
+  +'<button class="btn navy" onclick="peTrRandom()">🎲 '+L("كلمة عشوائية","Random word")+'</button>'
+  +(TR.q?'<a class="btn ghost" target="_blank" rel="noopener" href="https://translate.google.com/?sl=auto&tl=ar&text='+encodeURIComponent(TR.q)+'&op=translate">↗ Google Translate</a>'
+        +'<a class="btn ghost" target="_blank" rel="noopener" href="https://dictionary.cambridge.org/dictionary/english-arabic/'+encodeURIComponent(norm(TR.q).split(" ")[0]||TR.q)+'">↗ Cambridge</a>':"")
+  +'</div><p class="sub" style="margin:6px 0 0">'+L("الروابط الخارجية اختيارية وتحتاج إنترنت؛ قاموس التطبيق يعمل بدون إنترنت.","External links are optional and need internet; the app dictionary works offline.")+'</p></div>';
+ if(TR.msg)h+='<div class="note">'+esc(TR.msg)+'</div>';
+ if(TR.res)h+=trCard(TR.res);
+ if(TR.gloss){
+   h+='<div class="card"><h3>🧩 '+L("تفكيك الجملة كلمة كلمة","Sentence, word by word")+'</h3>'
+    +'<p class="en" dir="ltr" style="font-weight:800;font-size:1.1rem">'+esc(TR.q)+'</p>'
+    +'<div class="btnrow"><button class="speakbtn" '+sayAttr(TR.q)+'>🔊 '+L("اسمع الجملة","Hear the sentence")+'</button></div>'
+    +TR.gloss.map(function(g){
+       return g.w
+        ? '<button class="chip" style="height:auto;padding:8px 10px;text-align:center" onclick="peTranslate(\''+esc(g.w.word).replace(/'/g,"\\'")+'\')"><span class="en" dir="ltr"><b>'+esc(g.t)+'</b></span><br>'+picFor(g.w)+' '+esc(g.w.ar)+'</button>'
+        : '<span class="chip" style="height:auto;padding:8px 10px;text-align:center;opacity:.65"><span class="en" dir="ltr"><b>'+esc(g.t)+'</b></span><br>—</span>';
+     }).join(" ")
+    +'<p class="sub">'+L("اضغط أي كلمة لترى صورتها ومثالها. الكلمات بلا معنى ليست في قاموس التطبيق بعد.","Tap any word for its picture and example. Words without a meaning are not in the app dictionary yet.")+'</p></div>';
+ }
+ if(TR.sug.length){
+   h+='<div class="card"><h3>'+(TR.res?L("كلمات قريبة","Related words"):L("هل تقصد؟","Did you mean?"))+'</h3>'
+    +TR.sug.map(function(w){return '<button class="chip" onclick="peTranslate(\''+esc(w.word).replace(/'/g,"\\'")+'\')">'+picFor(w)+' <span class="en" dir="ltr">'+esc(w.word)+'</span> · '+esc(w.ar)+'</button>';}).join(" ")
+    +'</div>';
+ }
+ if(TR.hist.length&&!TR.res&&!TR.gloss){
+   h+='<div class="card"><h3>🕘 '+L("آخر كلمات بحثت عنها","Recently looked up")+'</h3>'
+    +TR.hist.map(function(x){return '<button class="chip" onclick="peTranslate(\''+esc(x).replace(/'/g,"\\'")+'\')"><span class="en" dir="ltr">'+esc(x)+'</span></button>';}).join(" ")
+    +'</div>';
+ }
+ if(!TR.q){
+   var starters=["cat","happy","journey","important","success","environment","beautiful","practice"];
+   h+='<div class="card"><h3>👆 '+L("جرّب كلمة","Try a word")+'</h3>'
+    +starters.map(function(x){var w=dictIndex()[x];return w?'<button class="chip" onclick="peTranslate(\''+x+'\')">'+picFor(w)+' <span class="en" dir="ltr">'+x+'</span></button>':"";}).join(" ")
+    +'</div>';
+ }
+ document.getElementById("page-translate").innerHTML=h;
+};
+
+/* ================= 2) PARAPHRASING ================= */
+/* word -> [standard, academic, simple] */
+var SYN={
+important:["essential","crucial","very important"],big:["large","substantial","large"],small:["little","modest","little"],
+good:["great","beneficial","nice"],bad:["poor","detrimental","not good"],happy:["glad","content","glad"],
+sad:["unhappy","sorrowful","unhappy"],fast:["quick","rapid","quick"],slow:["gradual","unhurried","not fast"],
+easy:["simple","straightforward","simple"],difficult:["hard","challenging","hard"],hard:["difficult","challenging","not easy"],
+new:["fresh","novel","fresh"],old:["ancient","long-standing","not new"],beautiful:["lovely","stunning","pretty"],
+strong:["powerful","robust","powerful"],weak:["feeble","fragile","not strong"],rich:["wealthy","affluent","has a lot of money"],
+poor:["needy","impoverished","has little money"],many:["numerous","a large number of","a lot of"],much:["a great deal of","a considerable amount of","a lot of"],
+often:["frequently","regularly","a lot"],always:["constantly","invariably","all the time"],never:["at no time","on no occasion","not ever"],
+usually:["generally","typically","most of the time"],sometimes:["occasionally","at times","now and then"],
+very:["extremely","highly","really"],really:["truly","genuinely","very"],also:["too","moreover","too"],
+but:["however","nevertheless","but"],so:["therefore","consequently","so"],because:["since","as","because"],
+like:["enjoy","appreciate","enjoy"],love:["adore","cherish","like very much"],hate:["dislike","detest","do not like"],
+think:["believe","consider","believe"],know:["understand","recognise","understand"],show:["demonstrate","illustrate","show clearly"],
+shows:["demonstrates","illustrates","shows clearly"],help:["assist","support","assist"],helps:["assists","supports","assists"],
+make:["create","produce","create"],makes:["creates","produces","creates"],get:["receive","obtain","receive"],
+buy:["purchase","acquire","purchase"],use:["utilise","employ","use"],uses:["utilises","employs","uses"],
+need:["require","necessitate","must have"],needs:["requires","necessitates","must have"],want:["wish","desire","would like"],
+start:["begin","commence","begin"],starts:["begins","commences","begins"],finish:["complete","conclude","complete"],
+end:["finish","conclude","finish"],change:["alter","transform","make different"],changes:["alters","transforms","makes different"],
+increase:["raise","enhance","make bigger"],increases:["raises","enhances","makes bigger"],decrease:["reduce","diminish","make smaller"],
+improve:["enhance","strengthen","make better"],improves:["enhances","strengthens","makes better"],
+develop:["build","cultivate","build"],grow:["expand","flourish","get bigger"],grows:["expands","flourishes","gets bigger"],
+learn:["master","acquire","master"],teach:["instruct","educate","instruct"],study:["learn","examine","learn"],
+read:["go through","peruse","go through"],write:["compose","draft","compose"],speak:["talk","communicate","talk"],
+say:["state","declare","tell"],says:["states","declares","tells"],tell:["inform","notify","inform"],
+ask:["inquire","enquire","inquire"],answer:["respond","reply","respond"],choose:["select","opt for","pick"],
+decide:["determine","resolve","make up one's mind"],try:["attempt","endeavour","attempt"],work:["labour","operate","do a job"],
+play:["take part in","engage in","take part in"],live:["reside","dwell","reside"],travel:["journey","voyage","go on a trip"],
+visit:["go to see","call on","go to see"],meet:["encounter","come across","come across"],find:["discover","locate","discover"],
+give:["provide","offer","provide"],gives:["provides","offers","provides"],take:["accept","seize","accept"],
+keep:["maintain","retain","maintain"],put:["place","position","place"],bring:["carry","fetch","carry"],
+allow:["permit","enable","let"],allows:["permits","enables","lets"],let:["allow","permit","allow"],
+cause:["lead to","result in","lead to"],causes:["leads to","results in","leads to"],affect:["influence","impact","influence"],
+affects:["influences","impacts","influences"],include:["contain","comprise","contain"],includes:["contains","comprises","contains"],
+people:["individuals","members of society","men and women"],children:["kids","youngsters","kids"],kids:["children","youngsters","children"],
+students:["learners","pupils","learners"],teachers:["instructors","educators","instructors"],job:["work","occupation","work"],
+thing:["item","aspect","item"],things:["items","aspects","items"],way:["method","approach","method"],
+idea:["concept","notion","concept"],problem:["issue","challenge","issue"],problems:["issues","challenges","issues"],
+result:["outcome","consequence","outcome"],results:["outcomes","consequences","outcomes"],reason:["cause","factor","cause"],
+part:["section","component","section"],place:["location","site","location"],time:["period","era","period"],
+day:["date","occasion","date"],year:["twelve months","annual period","twelve months"],world:["globe","planet","globe"],
+country:["nation","state","nation"],city:["town","urban area","town"],home:["house","residence","house"],
+house:["home","dwelling","home"],school:["academy","educational institution","academy"],book:["volume","text","volume"],
+story:["tale","narrative","tale"],picture:["image","illustration","image"],photo:["photograph","image","photograph"],
+car:["vehicle","automobile","vehicle"],money:["funds","finance","funds"],price:["cost","charge","cost"],
+food:["meals","cuisine","meals"],water:["H2O","liquid","liquid"],health:["well-being","fitness","well-being"],
+education:["learning","schooling","learning"],language:["tongue","speech","tongue"],word:["term","expression","term"],
+sentence:["statement","utterance","statement"],question:["inquiry","query","inquiry"],exam:["test","assessment","test"],
+practice:["training","exercise","training"],skill:["ability","competence","ability"],success:["achievement","triumph","achievement"],
+future:["tomorrow","time ahead","time ahead"],today:["this day","at present","this day"],now:["currently","at present","at the moment"],
+first:["initial","primary","initial"],last:["final","ultimate","final"],next:["following","subsequent","following"],
+different:["various","diverse","not the same"],same:["identical","equivalent","not different"],similar:["alike","comparable","alike"],
+possible:["feasible","achievable","can be done"],necessary:["essential","required","needed"],available:["accessible","obtainable","ready to use"],
+free:["available","complimentary","with no cost"],ready:["prepared","set","prepared"],busy:["occupied","engaged","occupied"],
+careful:["cautious","attentive","cautious"],quiet:["silent","peaceful","silent"],noisy:["loud","clamorous","loud"],
+clean:["tidy","spotless","tidy"],dirty:["unclean","filthy","unclean"],safe:["secure","protected","secure"],
+dangerous:["risky","hazardous","risky"],healthy:["fit","wholesome","fit"],sick:["ill","unwell","ill"],
+hungry:["starving","famished","wanting food"],thirsty:["parched","dehydrated","wanting a drink"],tired:["exhausted","fatigued","exhausted"],
+interesting:["fascinating","engaging","fascinating"],boring:["dull","tedious","dull"],famous:["well-known","renowned","well-known"],
+popular:["well-liked","in demand","well-liked"],modern:["contemporary","up-to-date","new-style"],ancient:["very old","antique","very old"],
+main:["primary","principal","most important"],special:["particular","exceptional","particular"],common:["ordinary","widespread","ordinary"],
+normal:["usual","typical","usual"],strange:["odd","unusual","odd"],funny:["amusing","humorous","amusing"],
+kind:["friendly","considerate","friendly"],polite:["courteous","well-mannered","courteous"],brave:["courageous","fearless","courageous"],
+clever:["smart","intelligent","smart"],smart:["clever","intelligent","clever"],stupid:["foolish","unwise","foolish"],
+angry:["furious","irritated","furious"],afraid:["frightened","fearful","frightened"],sure:["certain","confident","certain"],
+certain:["sure","definite","sure"],true:["correct","accurate","correct"],false:["untrue","incorrect","not true"],
+right:["correct","accurate","correct"],wrong:["incorrect","mistaken","not right"],early:["ahead of time","prematurely","ahead of time"],
+late:["delayed","overdue","delayed"],young:["youthful","juvenile","not old"],short:["brief","concise","brief"],
+long:["lengthy","extended","lengthy"],high:["tall","elevated","tall"],low:["short","reduced","short"],
+hot:["warm","heated","warm"],cold:["chilly","freezing","chilly"],warm:["heated","cosy","heated"],
+bright:["shining","vivid","shining"],dark:["dim","gloomy","dim"],full:["complete","filled","complete"],
+empty:["vacant","hollow","vacant"],open:["accessible","unlocked","accessible"],close:["near","adjacent","near"],
+far:["distant","remote","distant"],near:["close","nearby","close"],inside:["within","indoors","within"],
+outside:["outdoors","externally","outdoors"],above:["over","overhead","over"],below:["under","beneath","under"],
+about:["regarding","concerning","regarding"],for:["intended for","in favour of","intended for"]
+};
+delete SYN.for; /* too risky grammatically */
+var PHRASES={
+ standard:[[/\ba lot of\b/gi,"many"],[/\bin order to\b/gi,"to"],[/\bdue to the fact that\b/gi,"because"],
+   [/\bI think that\b/gi,"In my opinion,"],[/\bI think\b/gi,"In my opinion"],[/\ba little bit\b/gi,"slightly"],
+   [/\bmore and more\b/gi,"increasingly"],[/\bfor example\b/gi,"for instance"],[/\bin fact\b/gi,"indeed"],
+   [/\bat the end\b/gi,"finally"],[/\bfirst of all\b/gi,"firstly"],[/\bon the other hand\b/gi,"conversely"]],
+ academic:[[/\ba lot of\b/gi,"a considerable number of"],[/\bin order to\b/gi,"so as to"],
+   [/\bdue to the fact that\b/gi,"owing to the fact that"],[/\bI think that\b/gi,"It is argued that"],
+   [/\bI think\b/gi,"It can be argued"],[/\bfor example\b/gi,"for instance"],[/\bin fact\b/gi,"in reality"],
+   [/\bfirst of all\b/gi,"firstly"],[/\bon the other hand\b/gi,"conversely"],[/\bmore and more\b/gi,"increasingly"],
+   [/\bget better\b/gi,"improve"],[/\bget worse\b/gi,"deteriorate"],[/\blook at\b/gi,"examine"],
+   [/\btalk about\b/gi,"discuss"],[/\bdeal with\b/gi,"address"],[/\bfind out\b/gi,"ascertain"]],
+ simple:[[/\bin order to\b/gi,"to"],[/\bdue to the fact that\b/gi,"because"],[/\bfor instance\b/gi,"for example"],
+   [/\bhowever\b/gi,"but"],[/\btherefore\b/gi,"so"],[/\bmoreover\b/gi,"also"],[/\bfurthermore\b/gi,"also"],
+   [/\bnevertheless\b/gi,"but"],[/\bconsequently\b/gi,"so"],[/\bapproximately\b/gi,"about"],
+   [/\bsufficient\b/gi,"enough"],[/\bassist\b/gi,"help"],[/\bpurchase\b/gi,"buy"],[/\butilise\b/gi,"use"],
+   [/\brequire\b/gi,"need"],[/\bcommence\b/gi,"start"],[/\bconclude\b/gi,"finish"]]
+};
+var CONTRACTIONS={"don't":"do not","doesn't":"does not","didn't":"did not","can't":"cannot","couldn't":"could not",
+"won't":"will not","isn't":"is not","aren't":"are not","wasn't":"was not","weren't":"were not","haven't":"have not",
+"hasn't":"has not","it's":"it is","that's":"that is","there's":"there is","i'm":"I am","we're":"we are",
+"they're":"they are","you're":"you are","i've":"I have","we've":"we have","i'll":"I will","we'll":"we will"};
+function paraphrase(text,mode){
+ var changes=[],out=text;
+ (PHRASES[mode]||[]).forEach(function(p){
+   out=out.replace(p[0],function(m){changes.push([m,p[1]]);return capLike(m,p[1]);});});
+ if(mode==="academic"){
+   out=out.replace(/\b[A-Za-z']+\b/g,function(m){var c=CONTRACTIONS[m.toLowerCase()];
+     if(c){changes.push([m,c]);return capLike(m,c);}return m;});
+ }
+ var mi=mode==="academic"?1:(mode==="simple"?2:0);
+ out=out.replace(/\b[A-Za-z']+\b/g,function(m){
+   var syn=SYN[m.toLowerCase()];if(!syn)return m;
+   var rep=syn[mi]||syn[0];
+   if(!rep||rep.toLowerCase()===m.toLowerCase())return m;
+   changes.push([m,rep]);return capLike(m,rep);});
+ return {text:out,changes:changes};
+}
+var PP={text:"",mode:"standard",results:null,showModel:-1};
+var PP_SAMPLES=[
+ ["Reading books is very important because it helps students learn new words.",
+  "Reading is essential as it assists learners in acquiring new vocabulary."],
+ ["Many people think that technology has changed our daily lives in a good way.",
+  "Numerous individuals believe technology has transformed everyday life positively."],
+ ["Children should play outside because exercise keeps them healthy and happy.",
+  "Youngsters ought to play outdoors since physical activity keeps them fit and content."],
+ ["The government must build more schools to give every child a good education.",
+  "Authorities need to construct additional schools so that all children receive quality schooling."],
+ ["Learning English is difficult at first, but practice makes it easy.",
+  "English is challenging initially; however, regular training makes it straightforward."],
+ ["People use the internet every day to find information quickly.",
+  "Individuals utilise the internet daily to obtain information rapidly."]];
+window.peParaphrase=function(){
+ var t=(document.getElementById("pp-input")||{}).value||"";
+ PP.text=t.trim();PP.results=null;
+ if(!PP.text){RENDER.paraphrase();return;}
+ PP.results=["standard","academic","simple"].map(function(m){
+   var r=paraphrase(PP.text,m);return {mode:m,text:r.text,changes:r.changes};});
+ try{addXP(3);}catch(e){}
+ RENDER.paraphrase();
+};
+window.pePpSample=function(i){PP.text=PP_SAMPLES[i][0];PP.showModel=-1;PP.results=null;RENDER.paraphrase();
+ setTimeout(function(){peParaphrase();},30);};
+window.pePpCopy=function(i){var r=PP.results&&PP.results[i];if(!r)return;
+ function done(){alertBox(L("نُسخت إعادة الصياغة ✅","Paraphrase copied ✅"));}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(r.text).then(done,function(){done();});
+ else{var ta=document.createElement("textarea");ta.value=r.text;document.body.appendChild(ta);ta.select();
+   try{document.execCommand("copy");}catch(e){}ta.remove();done();}};
+function ppHighlight(orig,result){
+ /* highlight words in result that were not in the original */
+ var origSet={};norm(orig).split(" ").forEach(function(w){origSet[w]=1;});
+ return esc(result).replace(/\b[A-Za-z']+\b/g,function(m){
+   return origSet[m.toLowerCase()]?m:'<mark style="background:#fff3cd;border-radius:4px;padding:0 2px">'+m+'</mark>';});
+}
+RENDER.paraphrase=function(){
+ var h=secHead("🔄 إعادة الصياغة Paraphrasing","🔄 Paraphrasing",
+  "اكتب جملة إنجليزية وأعد صياغتها بثلاث طرق: عادية وأكاديمية ومبسطة، مع تظليل الكلمات المتغيرة وقائمة بالتغييرات.",
+  "Type an English sentence and paraphrase it three ways — standard, academic and simple — with changed words highlighted and every change listed.");
+ h+='<div class="card"><label class="lab">'+L("جملتك بالإنجليزية","Your sentence in English")+'</label>'
+  +'<textarea id="pp-input" dir="ltr" rows="3" placeholder="e.g. Reading books is very important because it helps students learn new words." style="font-size:1.08rem">'+esc(PP.text)+'</textarea>'
+  +'<div class="btnrow"><button class="btn gold" onclick="peParaphrase()">🔄 '+L("أعد الصياغة","Paraphrase")+'</button>'
+  +(PP.text?'<button class="speakbtn" '+sayAttr(PP.text)+'>🔊 '+L("اسمع الأصلية","Hear original")+'</button>':"")
+  +'</div>'
+  +'<p class="sub" style="margin:6px 0 0">'+L("إعادة صياغة بقواعد ومرادفات مدمجة في التطبيق، ليست ذكاءً سحابيًا — راجع المعنى دائمًا قبل استخدامها في كتابتك.","Rule-based paraphrasing with built-in synonyms, not cloud AI — always check the meaning before using it in your writing.")+'</p></div>';
+ if(PP.results){
+   var labels={standard:["✏️ عادية","✏️ Standard"],academic:["🎓 أكاديمية","🎓 Academic"],simple:["🌱 مبسطة","🌱 Simple"]};
+   PP.results.forEach(function(r,i){
+     h+='<div class="card" style="border-color:'+(i===1?"var(--gold)":"var(--teal)")+';border-width:2px"><h3>'+L(labels[r.mode][0],labels[r.mode][1])
+      +' <span class="tag">'+r.changes.length+' '+L("تغييرًا","changes")+'</span></h3>'
+      +'<p class="en" dir="ltr" style="font-size:1.14rem;font-weight:700;line-height:1.7">'+ppHighlight(PP.text,r.text)+'</p>'
+      +(r.changes.length?'<p class="en" dir="ltr" style="color:var(--mut)">'+r.changes.map(function(c){return esc(c[0])+" → <b>"+esc(c[1])+"</b>";}).join(" · ")+'</p>'
+        :'<p class="sub">'+L("لم أجد مرادفات آمنة في هذه الجملة — جرّب جملة أطول.","No safe synonyms found in this sentence — try a longer one.")+'</p>')
+      +'<div class="btnrow"><button class="speakbtn" '+sayAttr(r.text)+'>🔊 '+L("اسمعها","Hear it")+'</button>'
+      +'<button class="btn navy" onclick="pePpCopy('+i+')">📋 '+L("انسخ","Copy")+'</button></div></div>';
+   });
+ }
+ h+='<div class="card"><h3>🏋️ '+L("تدرّب: جرّب جملة ثم قارن بالنموذج","Practice: try a sentence, then compare with the model")+'</h3>'
+  +PP_SAMPLES.map(function(s,i){
+     return '<div style="margin:10px 0"><p class="en" dir="ltr" style="font-weight:700;margin:4px 0">'+(i+1)+". "+esc(s[0])+'</p>'
+      +'<div class="btnrow"><button class="btn ghost" onclick="pePpSample('+i+')">🔄 '+L("أعد صياغتها","Paraphrase it")+'</button>'
+      +'<button class="btn ghost" onclick="PP.showModel='+(PP.showModel===i?-1:i)+';RENDER.paraphrase()">👁️ '+L("النموذج","Model")+'</button></div>'
+      +(PP.showModel===i?'<p class="en" dir="ltr" style="background:#eef2fb;border-radius:10px;padding:10px;font-weight:700">✅ '+esc(s[1])+'</p>':"")
+      +'</div>';}).join("")
+  +'</div>';
+ document.getElementById("page-paraphrase").innerHTML=h;
+};
+window.PP=PP;window.TR=TR;
+
+/* ================= 3) DICTATION & MEMORISATION ================= */
+var DC={mode:"word",lv:"all",item:null,phase:"ready",fb:"",hint:false,round:0,score:0,streak:0,total:10,done:false,study:false};
+function dcPool(){
+ var words=(window.ALL_WORDS||[]).filter(function(w){
+   return (DC.lv==="all"||w.lv===DC.lv)&&/^[A-Za-z][A-Za-z' -]*$/.test(w.word);});
+ if(DC.mode==="sentence")words=words.filter(function(w){return w.ex&&w.ex.split(" ").length>=4&&w.ex.split(" ").length<=12;});
+ return words;
+}
+function dcTarget(){if(!DC.item)return "";
+ return DC.mode==="sentence"?DC.item.ex.replace(/\.$/,""):DC.item.word;}
+window.peDictNew=function(keepScore){
+ var pool=dcPool();if(!pool.length){DC.item=null;RENDER.dictation();return;}
+ if(!keepScore){DC.round=0;DC.score=0;DC.streak=0;DC.done=false;}
+ DC.item=pool[Math.floor(Math.random()*pool.length)];
+ DC.phase="ready";DC.fb="";DC.hint=false;DC.study=(DC.mode==="memorize");
+ RENDER.dictation();
+ if(DC.mode!=="memorize")setTimeout(function(){try{speak(dcTarget(),DC.mode==="sentence"?0.85:0.8);}catch(e){}},250);
+};
+window.peDictMode=function(m){DC.mode=m;peDictNew(false);};
+window.peDictLv=function(lv){DC.lv=lv;peDictNew(false);};
+window.peDictHear=function(slow){try{speak(dcTarget(),slow?0.55:0.85);}catch(e){}};
+window.peDictHide=function(){DC.study=false;DC.phase="ready";RENDER.dictation();
+ setTimeout(function(){var i=document.getElementById("dc-input");if(i)i.focus();},50);};
+window.peDictCheck=function(){
+ if(!DC.item||DC.phase==="checked")return;
+ var inp=(document.getElementById("dc-input")||{}).value||"";
+ var target=dcTarget(),ok=norm(inp)===norm(target);
+ DC.phase="checked";DC.round++;
+ if(ok){DC.score++;DC.streak++;try{addXP(DC.mode==="sentence"?8:5);}catch(e){}
+   try{if(S.known.indexOf(DC.item.word)<0&&DC.mode!=="sentence"){S.known.push(DC.item.word);save();}}catch(e){}}
+ else{DC.streak=0;
+   try{srsAdd(DC.mode==="sentence"?target:DC.item.word,"dictation",
+     DC.mode==="sentence"?DC.item.word+" = "+DC.item.ar:DC.item.ar+" — "+(DC.item.ex||""));}catch(e){}}
+ if(DC.round>=DC.total)DC.done=true;
+ DC.fb=ok?"ok":"bad";DC.lastInput=inp;
+ RENDER.dictation();
+};
+window.peDictNext=function(){if(DC.done){peDictNew(false);}else peDictNew(true);};
+function dcDiff(input,target){
+ var a=norm(input).split(" ").filter(Boolean),b=target.split(/\s+/);
+ return b.map(function(w,i){
+   var ok=a[i]&&norm(a[i])===norm(w);
+   return '<span style="background:'+(ok?"#d3f9d8":"#ffe3e3")+';border-radius:6px;padding:2px 7px;margin:2px;display:inline-block;font-weight:800">'+esc(w)+'</span>';
+ }).join(" ");
+}
+RENDER.dictation=function(){
+ var h=secHead("🎧 الإملاء وحفظ الكلمات","🎧 Dictation & Word Memorisation",
+  "اسمع ثم اكتب ما سمعته وصحّح فورًا، أو ادرس الكلمة ثم اخفها واكتبها من ذاكرتك. أخطاؤك تذهب تلقائيًا إلى المراجعة المتباعدة.",
+  "Listen, write what you hear and check instantly — or study a word, hide it, and write it from memory. Mistakes go to spaced review automatically.");
+ var modes=[["word","🔤 كلمات","🔤 Words"],["sentence","💬 جمل","💬 Sentences"],["memorize","🧠 حفظ من الذاكرة","🧠 Memorise"]];
+ h+='<div class="chips">'+modes.map(function(m){
+   return '<button class="chip'+(DC.mode===m[0]?" on":"")+'" onclick="peDictMode(\''+m[0]+'\')">'+L(m[1],m[2])+'</button>';}).join("")+'</div>';
+ h+='<div class="chips">'+["all","A1","A2","B1","B2","C1","C2"].map(function(l){
+   return '<button class="chip'+(DC.lv===l?" on":"")+'" onclick="peDictLv(\''+l+'\')">'+(l==="all"?L("كل المستويات","All levels"):l)+'</button>';}).join("")+'</div>';
+ if(!DC.item){
+   h+='<div class="card" style="text-align:center"><p style="font-size:1.1rem;font-weight:700">'
+    +L("جاهز؟ "+DC.total+" جولات، كل إجابة صحيحة تمنحك XP.","Ready? "+DC.total+" rounds — every correct answer earns XP.")+'</p>'
+    +'<button class="btn gold" style="font-size:1.15rem" onclick="peDictNew(false)">▶️ '+L("ابدأ التدريب","Start practice")+'</button></div>';
+   document.getElementById("page-dictation").innerHTML=h;return;
+ }
+ var pct=Math.round(DC.round/DC.total*100);
+ h+='<div class="card"><div class="btnrow" style="justify-content:space-between">'
+  +'<span class="tag gold">'+L("جولة ","Round ")+Math.min(DC.round+(DC.phase==="checked"?0:1),DC.total)+"/"+DC.total+'</span>'
+  +'<span class="tag">✅ '+DC.score+'</span><span class="tag">🔥 '+L("سلسلة ","Streak ")+DC.streak+'</span>'
+  +'<span class="tag">'+esc(DC.item.lv||"")+' · '+esc(DC.item.theme||"")+'</span></div>'
+  +'<div class="progressbar"><i style="width:'+pct+'%"></i></div>';
+ if(DC.mode==="memorize"&&DC.study){
+   h+='<div style="text-align:center"><div style="font-size:3.6rem">'+picFor(DC.item)+'</div>'
+    +'<div class="en" dir="ltr" style="font-size:2.2rem;font-weight:900;color:#0B2455">'+esc(DC.item.word)+'</div>'
+    +'<div style="font-size:1.4rem;font-weight:800;color:#0E8895">'+esc(DC.item.ar)+'</div>'
+    +(DC.item.ex?'<p class="en" dir="ltr" style="font-weight:700">'+esc(DC.item.ex)+'</p>':"")
+    +'<div class="btnrow" style="justify-content:center"><button class="speakbtn" '+sayAttr(DC.item.word)+'>🔊 '+L("اسمعها","Hear it")+'</button>'
+    +'<button class="btn gold" onclick="peDictHide()">🙈 '+L("أخفيها واختبرني","Hide it and test me")+'</button></div></div>';
+ }else{
+   h+='<div style="text-align:center"><div style="font-size:3rem">'+(DC.mode==="memorize"?"🧠":"🎧")+'</div>'
+    +'<p style="font-weight:700">'+(DC.mode==="memorize"
+      ?L("اكتب الكلمة من ذاكرتك. المعنى: ","Write the word from memory. Meaning: ")+"<b>"+esc(DC.item.ar)+"</b> "+picFor(DC.item)
+      :L("اسمع جيدًا ثم اكتب ما سمعته بالإنجليزية.","Listen carefully, then write what you hear in English."))+'</p>'
+    +'<div class="btnrow" style="justify-content:center">'
+    +'<button class="btn navy" onclick="peDictHear(false)">🔊 '+L("اسمع","Listen")+'</button>'
+    +'<button class="btn ghost" onclick="peDictHear(true)">🐢 '+L("ببطء","Slowly")+'</button>'
+    +'<button class="btn ghost" onclick="DC.hint=!DC.hint;RENDER.dictation()">💡 '+L("تلميح","Hint")+'</button></div>';
+   if(DC.hint){
+     var t=dcTarget();
+     h+='<div class="note teal">'+(DC.mode==="sentence"
+       ?L("الجملة ","The sentence has ")+t.split(/\s+/).length+L(" كلمات، وتبدأ بـ "," words and starts with ")+'<b class="en" dir="ltr">'+esc(t.split(/\s+/)[0])+'</b>'
+       :L("تبدأ بحرف ","Starts with ")+'<b class="en" dir="ltr">'+esc(t.charAt(0).toUpperCase())+'</b> · '+t.replace(/ /g,"").length+L(" حروف · المعنى: "," letters · meaning: ")+esc(DC.item.ar))
+      +'</div>';
+   }
+   if(DC.phase!=="checked"){
+     h+='<input id="dc-input" type="text" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" '
+      +'placeholder="'+(DC.mode==="sentence"?"Type the sentence you hear…":"Type the word you hear…")+'" '
+      +'onkeydown="if(event.key===\'Enter\')peDictCheck()" style="font-size:1.2rem;text-align:center">'
+      +'<div class="btnrow" style="justify-content:center"><button class="btn gold" style="font-size:1.1rem" onclick="peDictCheck()">✔ '+L("تحقق","Check")+'</button></div>';
+   }else{
+     var ok=DC.fb==="ok";
+     h+='<div class="note" style="background:'+(ok?"#d3f9d8":"#ffe3e3")+';font-size:1.1rem;font-weight:800;text-align:center">'
+      +(ok?"✅ "+L("أحسنت! إجابة صحيحة.","Well done! Correct.")
+          :"❌ "+L("ليست صحيحة بعد — قارن كلمة كلمة، وأضفتها لمراجعتك.","Not yet — compare word by word. I added it to your review."))
+      +'</div>'
+      +'<p class="en" dir="ltr" style="text-align:center;font-size:1.15rem">'+dcDiff(DC.lastInput||"",dcTarget())+'</p>'
+      +'<p style="text-align:center">'+picFor(DC.item)+' <b class="en" dir="ltr">'+esc(DC.item.word)+'</b> = '+esc(DC.item.ar)+'</p>'
+      +(DC.item.ex&&DC.mode!=="sentence"?'<p class="en" dir="ltr" style="text-align:center;font-weight:700">'+esc(DC.item.ex)+'</p>':"")
+      +'<div class="btnrow" style="justify-content:center"><button class="speakbtn" '+sayAttr(dcTarget())+'>🔊 '+L("اسمع الصحيحة","Hear the correct one")+'</button>';
+     if(DC.done){
+       h+='</div><div class="note teal" style="text-align:center;font-size:1.15rem;font-weight:800">🏁 '
+        +L("انتهت الجولات! نتيجتك ","Finished! Your score is ")+DC.score+"/"+DC.total
+        +(DC.score>=8?" 🌟 "+L("ممتاز!","Excellent!"):DC.score>=5?" 👍 "+L("جيد، واصل.","Good — keep going."):" 💪 "+L("راجع أخطاءك في المراجعة المتباعدة وحاول مجددًا.","Review your mistakes in spaced review and try again."))
+        +'</div><div class="btnrow" style="justify-content:center"><button class="btn gold" onclick="peDictNew(false)">🔄 '+L("جولة جديدة","New round")+'</button>'
+        +'<button class="btn navy" onclick="go(\'review\')">🔁 '+L("راجع أخطائي","Review my mistakes")+'</button></div>';
+     }else{
+       h+='<button class="btn gold" onclick="peDictNext()">⏭️ '+L("التالي","Next")+'</button></div>';
+     }
+   }
+   h+='</div>';
+ }
+ h+='</div>';
+ document.getElementById("page-dictation").innerHTML=h;
+ if(DC.phase!=="checked"&&!(DC.mode==="memorize"&&DC.study))
+   setTimeout(function(){var i=document.getElementById("dc-input");if(i&&window.innerWidth>700)i.focus();},60);
+};
+
+/* ---------- register pages + home tiles ---------- */
+[["translate","🌐","الترجمة والقاموس","Dictionary"],
+ ["paraphrase","🔄","إعادة الصياغة","Paraphrasing"],
+ ["dictation","🎧","الإملاء والحفظ","Dictation"]].forEach(function(p){
+ if(window.PAGES&&!PAGES.some(function(x){return x[0]===p[0];}))PAGES.push(p);
+ var nav=document.getElementById("nav"),main=document.getElementById("main");
+ if(nav&&main&&!document.getElementById("nav-"+p[0])){
+   var b=document.createElement("button");b.id="nav-"+p[0];
+   b.textContent=p[1]+" "+L(p[2],p[3]);
+   b.onclick=(function(id){return function(){go(id);};})(p[0]);nav.appendChild(b);
+   var s=document.createElement("section");s.className="page";s.id="page-"+p[0];main.appendChild(s);
+ }});
+if(window.RENDER&&RENDER.home){
+ var _origHomeTPD=RENDER.home;
+ RENDER.home=function(){_origHomeTPD();
+   var grid=document.querySelector("#page-home .dashgrid");if(!grid||document.getElementById("tile-translate"))return;
+   var n=(window.ALL_WORDS||[]).length;
+   var tiles=[["translate","🌐","#0E8895","الترجمة والقاموس","Dictionary",n+" "+L("كلمة بالصورة والمثال","words with picture & example")],
+              ["paraphrase","🔄","#7b2d8b","إعادة الصياغة","Paraphrasing",L("3 طرق: عادية · أكاديمية · مبسطة","3 ways: standard · academic · simple")],
+              ["dictation","🎧","#D02020","الإملاء والحفظ","Dictation",L("اسمع واكتب وصحّح · حفظ من الذاكرة","Listen, write, check · memorise")]];
+   tiles.forEach(function(t){
+     var b=document.createElement("button");b.className="tile dashtile";b.id="tile-"+t[0];
+     b.style.background="linear-gradient(140deg,"+t[2]+","+t[2]+"cc)";
+     b.onclick=(function(id){return function(){go(id);};})(t[0]);
+     b.innerHTML='<span class="ic">'+t[1]+'</span><h3>'+L(t[3],t[4])+'</h3><p>'+t[5]+'</p>';
+     grid.appendChild(b);});
+ };
+}
+window.DC=DC;
+window.PE_TRANSLATE_DICT_COUNT=(window.ALL_WORDS||[]).length;
+window.PE_PARAPHRASE_SYNONYMS=Object.keys(SYN).length;
+})();
+</script>
 </body>
 </html>
