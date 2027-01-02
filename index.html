@@ -10551,6 +10551,48 @@ window.peTranslate=function(q){
 };
 window.peTrRandom=function(){var words=window.ALL_WORDS||[];if(!words.length)return;
  peTranslate(words[Math.floor(Math.random()*words.length)].word);};
+/* Two-voice pronunciation (Mr Amr, 2027-01-02: «القاموس يكون فيه النطق
+   بصوتين British and American», Oxford-learner style layout, own design):
+   American + British panels side by side for word and example. Uses the
+   hosted US/GB audio where the app has it (peHostedHashes by accent);
+   otherwise honest device-voice fallback in en-US / en-GB.
+   IPA: only from the app's own verified pronunciation-coach data below;
+   words without IPA in the bank show audio only — no invented IPA. */
+var PE_IPA={think:"/θɪŋk/",this:"/ðɪs/",park:"/pɑːrk/",very:"/ˈveri/",
+ ship:"/ʃɪp/",sheep:"/ʃiːp/",she:"/ʃiː/",teacher:"/ˈtiːtʃər/",
+ right:"/raɪt/",light:"/laɪt/",water:"/ˈwɔːtər/",visited:"/ˈvɪzɪtɪd/"};
+window.peSpeakAccent=function(text,accent){
+ window.__peLastAccent=accent;window.__peLastSay=text;
+ var prev=S.accent;S.accent=accent;
+ var restore=function(){if(S.accent===accent)S.accent=prev;};
+ speak(text,0.95,restore);
+ setTimeout(restore,20000); /* safety if onDone never fires */
+};
+function voiceBtn(text,accent,label){
+ return '<button class="speakbtn" data-accent="'+accent+'" data-say="'+esc(text)
+  +'" onclick="peSpeakAccent(this.getAttribute(\'data-say\'),this.getAttribute(\'data-accent\'))">🔊 '+label+'</button>';
+}
+function voicePanels(w){
+ var ipa=PE_IPA[String(w.word).toLowerCase()]||w.ipa||"";
+ function panel(accent,flag,nameAr,nameEn,bg){
+  return '<div style="flex:1 1 140px;background:'+bg+';border-radius:14px;padding:10px 8px">'
+   +'<div style="font-weight:900;color:#0B2455">'+flag+" "+L(nameAr,nameEn)+'</div>'
+   +(ipa?'<div class="en" dir="ltr" style="font-size:1.15rem;font-weight:800;color:#0E8895;margin:2px 0">'+esc(ipa)+'</div>':"")
+   +voiceBtn(w.word,accent,L("اسمع الكلمة","Hear the word"))
+   +(w.ex?'<div style="margin-top:6px">'+voiceBtn(w.ex,accent,L("اسمع المثال","Hear the example"))+'</div>':"")
+   +'</div>';
+ }
+ return '<div dir="ltr" style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">'
+  +panel("en-US","🇺🇸","أمريكي","American","#EEF2FB")
+  +panel("en-GB","🇬🇧","بريطاني","British","#E6F7F9")
+  +'</div>'
+  +'<p class="sub" style="margin:0 0 8px">'
+  +(ipa?L("النطق المكتوب IPA من بيانات مدرب النطق في التطبيق. الصوت من ملفات التطبيق حيث توفرت، وإلا صوت جهازك باللهجة المختارة.",
+          "IPA from the app pronunciation-coach data. Audio from app files where available, otherwise your device voice in the chosen accent.")
+       :L("النطق المكتوب IPA غير متوفر لهذه الكلمة في بنك التطبيق بعد، فلا نخترعه. الصوت من ملفات التطبيق حيث توفرت، وإلا صوت جهازك باللهجة المختارة.",
+          "IPA is not in the app bank for this word yet, so we do not invent it. Audio from app files where available, otherwise your device voice in the chosen accent."))
+  +'</p>';
+}
 function trCard(w){
  var known=(window.S&&S.known&&S.known.indexOf(w.word)>-1);
  return '<div class="card" style="border-color:var(--teal);border-width:3px;text-align:center">'
@@ -10560,9 +10602,8 @@ function trCard(w){
   +(w.pos?' <span class="tag">'+esc(w.pos)+'</span>':"")+'</div>'
   +'<div style="font-size:1.7rem;font-weight:800;color:#0E8895">'+esc(w.ar||"")+'</div>'
   +(w.ex?'<p class="en" dir="ltr" style="font-size:1.12rem;font-weight:700;margin:10px 0 2px">'+esc(w.ex)+'</p>':"")
+  +voicePanels(w)
   +'<div class="btnrow" style="justify-content:center">'
-  +'<button class="speakbtn" '+sayAttr(w.word)+'>🔊 '+L("اسمع الكلمة","Hear the word")+'</button>'
-  +(w.ex?'<button class="speakbtn" '+sayAttr(w.ex)+'>🔊 '+L("اسمع المثال","Hear the example")+'</button>':"")
   +'<button class="btn gold" onclick="peTrSave(\''+esc(w.word).replace(/'/g,"\\'")+'\')">🔁 '+L("احفظها للمراجعة","Save for review")+'</button>'
   +(known?'<span class="tag">✅ '+L("أتقنتها","Mastered")+'</span>':"")
   +'</div></div>';
@@ -10983,6 +11024,171 @@ if(window.RENDER&&RENDER.home){
 window.DC=DC;
 window.PE_TRANSLATE_DICT_COUNT=(window.ALL_WORDS||[]).length;
 window.PE_PARAPHRASE_SYNONYMS=Object.keys(SYN).length;
+})();
+</script>
+<script>
+/* ===== Hint, Don't Tell — speaking practice (2027-01-02) =====
+   Mr Amr's update: progressive hints (idea -> useful words -> sentence
+   starter) WITHOUT revealing a model answer until the student attempts
+   (typed or microphone) and then explicitly taps reveal. Reuses the
+   Speaking Coach prompts (SPEAK_PROMPTS). All prompt/hint/model content
+   is English; Arabic is interface help only. Hints are rule-based,
+   prepared in the app — not cloud AI. */
+(function(){"use strict";window.RENDER=window.RENDER||{};
+
+/* Curated hints + model for each Speaking Coach prompt, keyed by prompt. */
+var HINTS={
+"Introduce yourself: your name, city and job or school.":{idea:"Say who you are, where you live, and what you do. Add one thing you like.",words:"My name is… · I live in… · I work as… · I study… · In my free time…",starter:"Hello, my name is… and I live in…",model:"Hello, my name is Sara and I live in Riyadh. I am a student at a secondary school. In my free time, I like reading stories and playing football with my friends."},
+"Describe your family.":{idea:"Say how many people are in your family, then describe two of them.",words:"There are … people in my family · my father / mother / brother / sister · kind · funny · works as…",starter:"There are … people in my family.",model:"There are five people in my family. My father is a teacher and my mother works in a hospital. I have one brother and one sister, and we often eat dinner together."},
+"What do you do every morning?":{idea:"Use the present simple. Say three things in order: wake up, eat, go.",words:"I wake up at… · I brush my teeth · I have breakfast · then · after that",starter:"Every morning, I wake up at…",model:"Every morning, I wake up at six o'clock. I brush my teeth and have breakfast with my family. Then I go to school by bus."},
+"Describe your favourite food.":{idea:"Name the food, say what is in it, and why you love it.",words:"My favourite food is… · It is made of… · delicious · because · I eat it with…",starter:"My favourite food is… because…",model:"My favourite food is kabsa because it is delicious and full of flavour. It is made of rice, chicken and spices. I usually eat it with my family on Fridays."},
+"Talk about your last weekend.":{idea:"Use the past simple. Say where you went, who was with you, and how you felt.",words:"Last weekend · I went to… · We visited… · It was… · I felt happy",starter:"Last weekend, I went to…",model:"Last weekend, I went to the park with my cousins. We played football and had a picnic under the trees. It was a sunny day and I felt very happy."},
+"Describe your city to a visitor.":{idea:"Say where your city is, one famous place, and one thing visitors should do.",words:"My city is in… · It is famous for… · You should visit… · The weather is…",starter:"My city is… and it is famous for…",model:"My city is Riyadh, the capital of Saudi Arabia. It is famous for its tall towers and old markets. If you visit, you should see Kingdom Centre and try traditional food."},
+"What are your plans for next holiday?":{idea:"Use 'going to' or 'will'. Say where, with whom, and two activities.",words:"I am going to… · We will… · I hope to… · First… then…",starter:"Next holiday, I am going to…",model:"Next holiday, I am going to travel to Egypt with my family. We will visit my grandparents and see the pyramids. I hope to take many photos there."},
+"Talk about a hobby you enjoy.":{idea:"Name the hobby, say when you do it, and why it makes you happy.",words:"My hobby is… · I do it every… · It helps me relax · I started when…",starter:"My hobby is… and I do it…",model:"My hobby is drawing, and I do it every evening after my homework. It helps me relax and forget stress. I started drawing when I was ten years old."},
+"Do you prefer living in a city or a village? Why?":{idea:"Choose one side, give two reasons, and mention the other side briefly.",words:"I prefer… because… · On the other hand… · For example… · In my opinion…",starter:"I prefer living in… because…",model:"I prefer living in a city because there are more schools, hospitals and jobs. On the other hand, villages are quieter and the air is cleaner. For me, the city's services are more important."},
+"Describe a problem you solved recently.":{idea:"Say what the problem was, what you did step by step, and the result.",words:"The problem was… · First, I… · Then I decided to… · In the end…",starter:"Recently, I had a problem with…",model:"Recently, I had a problem with my phone because the screen broke. First, I asked about the repair price in three shops. Then I chose the cheapest good shop, and in the end my phone worked perfectly again."},
+"How has technology changed your life?":{idea:"Give two changes: one positive, one negative, with examples.",words:"Technology has changed… · Nowadays… · For example… · However…",starter:"Technology has changed my life in many ways.",model:"Technology has changed my life in many ways. Nowadays, I can study online and talk to my friends anywhere. However, I sometimes spend too much time on my phone instead of reading books."},
+"Talk about a person who influenced you.":{idea:"Say who the person is, what they did, and what you learned from them.",words:"The person who influenced me most is… · He/She taught me… · Because of him/her, I…",starter:"The person who influenced me most is…",model:"The person who influenced me most is my grandfather. He taught me to be patient and to work hard every day. Because of him, I never give up when something is difficult."},
+"Should companies allow working from home? Give reasons.":{idea:"Give your opinion, two advantages, one disadvantage, then conclude.",words:"In my view… · One advantage is… · On the other hand… · To sum up…",starter:"In my view, companies should…",model:"In my view, companies should allow working from home for some days each week. One advantage is saving time and money on travel. On the other hand, teamwork can become weaker. To sum up, a balance between home and office is best."},
+"Describe a challenge facing young people today.":{idea:"Name the challenge, explain why it happens, and suggest a solution.",words:"One challenge is… · This is because… · As a result… · A possible solution is…",starter:"One challenge facing young people today is…",model:"One challenge facing young people today is finding a good job after graduation. This is because many jobs need experience and digital skills. A possible solution is training programmes that connect students with real companies."},
+"Is social media good or bad for society?":{idea:"Avoid one side only: give benefits, then harms, then your conclusion.",words:"Social media has both sides · It helps people… · But it can also… · Overall…",starter:"Social media has both good and bad sides.",model:"Social media has both good and bad sides. It helps people learn, share ideas and stay in touch. But it can also spread fake news and waste a lot of time. Overall, it depends on how wisely we use it."},
+"Talk about a book or film that changed your thinking.":{idea:"Name it, summarise it in two sentences, and say what changed in you.",words:"The film/book is called… · It is about… · It taught me that… · Since then, I…",starter:"A film that changed my thinking is…",model:"A film that changed my thinking is about a poor boy who studied hard and became a doctor. It taught me that hard work can change a person's future. Since then, I take my studies more seriously."},
+"To what extent should governments regulate artificial intelligence?":{idea:"Take a clear position, support it with two arguments, and answer the opposite view.",words:"To a large extent… · Regulation is necessary to… · Critics argue… · Nevertheless…",starter:"Governments should regulate artificial intelligence to a large extent because…",model:"Governments should regulate artificial intelligence to a large extent because it affects jobs, privacy and safety. Clear rules can prevent misuse while still allowing innovation. Critics argue that regulation slows progress, but nevertheless public trust is essential."},
+"Discuss the balance between economic growth and protecting the environment.":{idea:"Explain the tension, give an example, and propose a balanced path.",words:"Economic growth often leads to… · At the same time… · Sustainable development means…",starter:"Finding a balance between economic growth and the environment is…",model:"Finding a balance between economic growth and the environment is one of the biggest challenges today. Industry creates jobs but also pollution. Sustainable development, using clean energy and recycling, offers a balanced path forward."},
+"How will education change in the next twenty years?":{idea:"Predict two changes and explain their effects on students and teachers.",words:"In the next twenty years… · Students will… · Teachers will become… · As a result…",starter:"In the next twenty years, education will…",model:"In the next twenty years, education will become more personal and digital. Students will learn with AI tutors at their own speed, while teachers will focus more on guidance and creativity. As a result, classrooms will be places for discussion, not only lectures."},
+"Argue for or against a four-day working week.":{idea:"Choose a side, give two strong arguments, and deal with one counter-argument.",words:"I am in favour of / against… · Firstly… · Secondly… · Admittedly… but…",starter:"I am in favour of a four-day working week because…",model:"I am in favour of a four-day working week because rested workers are more productive and healthier. It also gives families more time together. Admittedly, some services must stay open, but shifts can solve that problem."}
+};
+var HD={lv:"A2",idx:0,hint:0,attempted:false,revealed:false,rating:0,saved:false,text:"",msg:""};
+try{if(window.S&&S.level&&SPEAK_PROMPTS[S.level])HD.lv=S.level;}catch(e){}
+function hdPrompts(){return (window.SPEAK_PROMPTS&&SPEAK_PROMPTS[HD.lv])||[];}
+function hdPrompt(){var p=hdPrompts();return p[HD.idx%p.length]||"";}
+function hdData(){return HINTS[hdPrompt()]||{idea:"Think of two or three main points, then add an example.",words:"First… · For example… · Because… · In my opinion…",starter:"In my opinion, …",model:""};}
+function hdReset(){HD.hint=0;HD.attempted=false;HD.revealed=false;HD.rating=0;HD.saved=false;HD.text="";HD.msg="";}
+window.peHintLevel=function(lv){HD.lv=lv;HD.idx=0;hdReset();RENDER.hint();};
+window.peHintNext=function(){var p=hdPrompts();HD.idx=(HD.idx+1)%Math.max(1,p.length);hdReset();RENDER.hint();};
+window.peHintRandom=function(){var p=hdPrompts();HD.idx=Math.floor(Math.random()*Math.max(1,p.length));hdReset();RENDER.hint();};
+window.peHintShow=function(){if(HD.hint<3)HD.hint++;RENDER.hint();};
+window.peHintAttempt=function(){
+ var ta=document.getElementById("hd-text");HD.text=ta?ta.value.trim():"";
+ var words=HD.text?HD.text.split(/\s+/).filter(Boolean).length:0;
+ if(words<3){HD.msg=L("حاول الأول: اكتب أو اتكلم 3 كلمات على الأقل، وبعدها يفتح النموذج.","Try first: write or say at least 3 words, then the model unlocks.");RENDER.hint();return;}
+ HD.attempted=true;HD.msg="";
+ try{markDone("hint-"+todayStr()+"-"+HD.lv+"-"+HD.idx,10);}catch(e){}
+ RENDER.hint();
+};
+window.peHintReveal=function(){if(!HD.attempted)return;HD.revealed=true;RENDER.hint();};
+window.peHintRate=function(n){HD.rating=n;RENDER.hint();};
+window.peHintSave=function(){
+ try{srsAdd(hdPrompt(),"speaking-hint",hdData().words);}catch(e){}
+ HD.saved=true;RENDER.hint();
+};
+var hdInt=null;
+window.peHintTimer=function(){
+ var el=document.getElementById("hd-timer");if(!el)return;var left=60;
+ clearInterval(hdInt);el.textContent="1:00";
+ hdInt=setInterval(function(){left--;var e2=document.getElementById("hd-timer");
+  if(!e2){clearInterval(hdInt);return;}
+  e2.textContent="0:"+(left<10?"0":"")+Math.max(0,left);
+  if(left<=0){clearInterval(hdInt);e2.textContent="⏰";try{speak("Time is up.");}catch(e){}}},1000);
+};
+RENDER.hint=function(){
+ var prompt=hdPrompt(),d=hdData(),total=Object.keys(HINTS).length;
+ var h=secHead("💡 تلميح مش إجابة","💡 Hint, Don't Tell",
+  total+" سؤال تحدث. خد تلميحات خطوة خطوة — فكرة، ثم كلمات مفيدة، ثم بداية جملة — وحاول بنفسك قبل ما تشوف النموذج. التلميحات مُعدّة بقواعد داخل التطبيق، ليست ذكاءً سحابيًا.",
+  total+" speaking prompts. Take hints step by step — an idea, useful words, then a sentence starter — and try yourself before seeing the model. Hints are prepared by rules in the app, not cloud AI.");
+ h+='<div class="card"><label class="lab">'+L("المستوى","Level")+'</label><div class="chips">'
+  +Object.keys(SPEAK_PROMPTS).map(function(k){
+     return '<button class="chip'+(k===HD.lv?" on":"")+'" onclick="peHintLevel(\''+k+'\')">'+k+"</button>";}).join("")
+  +'</div>'
+  +'<p class="en" dir="ltr" style="font-size:1.25rem;font-weight:900;color:#0B2455;margin:12px 0 6px">'+esc(prompt)+'</p>'
+  +'<div class="btnrow"><button class="speakbtn" '+sayAttr(prompt)+'>🔊 '+L("اسمع السؤال","Hear the prompt")+'</button>'
+  +'<span class="timer" id="hd-timer">1:00</span>'
+  +'<button class="btn navy" onclick="peHintTimer()">⏱ '+L("مؤقّت دقيقة","1-minute timer")+'</button>'
+  +'<button class="btn ghost" onclick="peHintRandom()">🎲 '+L("سؤال عشوائي","Random prompt")+'</button></div>';
+
+ /* progressive hints */
+ var labels=[L("تلميح 1 — الفكرة","Hint 1 — Idea"),L("تلميح 2 — كلمات مفيدة","Hint 2 — Useful words"),L("تلميح 3 — بداية جملة","Hint 3 — Sentence starter")];
+ var bodies=[d.idea,d.words,d.starter];
+ for(var i=0;i<HD.hint;i++){
+   h+='<div class="tip" style="margin-top:10px"><b>'+labels[i]+':</b> <span class="en" dir="ltr">'+esc(bodies[i])+'</span> '
+     +'<button class="speakbtn" '+sayAttr(bodies[i].replace(/·/g,","))+'>🔊</button></div>';
+ }
+ if(HD.hint<3){
+   h+='<div class="btnrow"><button class="btn gold" onclick="peHintShow()">💡 '
+     +L("أعطني التلميح "+(HD.hint+1)+" من 3","Give me hint "+(HD.hint+1)+" of 3")+'</button></div>';
+ }else{
+   h+='<p class="sub" style="margin-top:10px">✅ '+L("خدت التلميحات الثلاثة. دلوقتي دورك تحاول!","You have all three hints. Now it is your turn to try!")+'</p>';
+ }
+
+ /* attempt */
+ h+='<label class="lab" style="margin-top:14px">'+L("محاولتك (اتكلم بالميكروفون أو اكتب)","Your attempt (speak with the microphone or type)")+'</label>'
+  +'<textarea id="hd-text" dir="ltr" placeholder="Speak or type your answer here…">'+esc(HD.text)+'</textarea>'
+  +'<div class="btnrow"><button class="micbtn" id="hd-mic">🎙️ '+L("تحدث الآن","Speak now")+'</button>'
+  +'<button class="btn gold" onclick="peHintAttempt()">✅ '+L("حاولت — افتح النموذج","I tried — unlock the model")+'</button></div>'
+  +'<div id="hd-status" style="display:none;margin-top:10px"></div>';
+ if(HD.msg)h+='<div class="note" style="margin-top:10px">'+esc(HD.msg)+'</div>';
+
+ /* reveal gating */
+ if(!HD.attempted){
+   h+='<div class="btnrow"><button class="btn ghost" disabled aria-disabled="true">🔒 '
+     +L("النموذج مقفول لحد ما تحاول","Model locked until you try")+'</button></div>';
+ }else if(!HD.revealed){
+   h+='<div class="note" style="margin-top:10px">🎉 '+L("أحسنت على المحاولة! +10 XP. قارن كلامك بالنموذج لما تكون جاهز.","Well done for trying! +10 XP. Compare your answer with the model when you are ready.")+'</div>'
+    +'<div class="btnrow"><button class="btn navy" onclick="peHintReveal()">👁️ '+L("أظهر النموذج","Reveal the model")+'</button></div>';
+ }else{
+   h+='<div class="card" style="border-color:var(--teal);margin-top:12px"><h3>👁️ '+L("نموذج إجابة — قارن ولا تحفظ حرفيًا","Model answer — compare, do not memorise word for word")+'</h3>'
+    +'<p class="en" dir="ltr" style="font-size:1.08rem;font-weight:700">'+esc(d.model)+'</p>'
+    +'<div class="btnrow"><button class="speakbtn" '+sayAttr(d.model)+'>🔊 '+L("اسمع النموذج","Hear the model")+'</button></div></div>';
+ }
+
+ /* self-rating + save + next */
+ h+='<label class="lab" style="margin-top:14px">'+L("قيّم نفسك","Rate yourself")+'</label><div class="chips">'
+  +[1,2,3,4,5].map(function(n){
+     return '<button class="chip'+(HD.rating>=n?" on":"")+'" aria-label="'+n+' / 5" onclick="peHintRate('+n+')">⭐ '+n+"</button>";}).join("")
+  +'</div>'
+  +(HD.rating?'<p class="sub">'+L("تقييمك: ","Your rating: ")+HD.rating+" / 5</p>":"")
+  +'<div class="btnrow"><button class="btn gold" onclick="peHintSave()">🔁 '
+  +(HD.saved?L("اتحفظت للمراجعة ✅","Saved for review ✅"):L("صعب عليّ — احفظه للمراجعة","Difficult — save for review"))
+  +'</button><button class="btn navy" onclick="peHintNext()">➡️ '+L("السؤال اللي بعده","Next prompt")+'</button></div>'
+  +'<p class="sub" style="margin-top:8px">'+L("الصوت يعمل من ملفات التطبيق على الرابط، أو صوت جهازك عند عدم توفرها. الميكروفون يعتمد على متصفحك، والكتابة بديل دائمًا.","Audio plays from the app files on the link, or your device voice when unavailable. The microphone depends on your browser; typing always works.")+'</p>'
+  +'</div>';
+ document.getElementById("page-hint").innerHTML=h;
+ var mic=document.getElementById("hd-mic");
+ if(mic)mic.onclick=function(){
+   listen(this,function(txt){var ta=document.getElementById("hd-text");
+     if(ta)ta.value=(ta.value?ta.value+" ":"")+txt;},
+     document.getElementById("hd-status"));
+ };
+};
+
+/* register page + nav + home tile */
+if(window.PAGES&&!PAGES.some(function(x){return x[0]==="hint";}))
+  PAGES.push(["hint","💡","تلميح مش إجابة","Hint, Don't Tell"]);
+(function(){
+ var nav=document.getElementById("nav"),main=document.getElementById("main");
+ if(nav&&main&&!document.getElementById("nav-hint")){
+   var b=document.createElement("button");b.id="nav-hint";
+   b.textContent="💡 "+L("تلميح مش إجابة","Hint, Don't Tell");
+   b.onclick=function(){go("hint");};nav.appendChild(b);
+   var s=document.createElement("section");s.className="page";s.id="page-hint";main.appendChild(s);
+ }
+})();
+if(window.RENDER&&RENDER.home){
+ var _origHomeHint=RENDER.home;
+ RENDER.home=function(){_origHomeHint();
+   var grid=document.querySelector("#page-home .dashgrid");
+   if(!grid||document.getElementById("tile-hint"))return;
+   var b=document.createElement("button");b.className="tile dashtile";b.id="tile-hint";
+   b.style.background="linear-gradient(140deg,#F28C28,#F28C28cc)";
+   b.onclick=function(){go("hint");};
+   b.innerHTML='<span class="ic">💡</span><h3>'+L("تلميح مش إجابة","Hint, Don't Tell")+'</h3><p>'
+     +Object.keys(HINTS).length+" "+L("سؤال تحدث بتلميحات خطوة خطوة","speaking prompts with step-by-step hints")+"</p>";
+   grid.appendChild(b);
+ };
+}
+window.HD=HD;
+window.PE_HINT_COUNT=Object.keys(HINTS).length;
 })();
 </script>
 </body>
